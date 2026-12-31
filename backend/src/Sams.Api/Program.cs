@@ -9,6 +9,8 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+var databaseProvider = builder.Configuration["Database:Provider"] ?? "PostgreSQL";
+
 builder.Services.AddDbContext<SamsDbContext>(options =>
 {
     if (builder.Environment.IsEnvironment("Testing"))
@@ -16,6 +18,12 @@ builder.Services.AddDbContext<SamsDbContext>(options =>
         var testingConnection = builder.Configuration.GetConnectionString("Testing")
             ?? "DataSource=:memory:";
         options.UseSqlite(testingConnection);
+    }
+    else if (string.Equals(databaseProvider, "Sqlite", StringComparison.OrdinalIgnoreCase))
+    {
+        var sqliteConnection = builder.Configuration.GetConnectionString("Default")
+            ?? "Data Source=sams-dev.db";
+        options.UseSqlite(sqliteConnection);
     }
     else
     {
@@ -36,7 +44,7 @@ builder.Services.AddScoped<MarkService>();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AngularDev", policy =>
-        policy.WithOrigins("http://localhost:4200")
+        policy.WithOrigins("http://localhost:4200", "http://localhost:4201")
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
@@ -69,7 +77,16 @@ if (!app.Environment.IsEnvironment("Testing"))
 {
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<SamsDbContext>();
-    await db.Database.MigrateAsync();
+    if (string.Equals(databaseProvider, "Sqlite", StringComparison.OrdinalIgnoreCase)
+        && !app.Environment.IsEnvironment("Testing"))
+    {
+        await db.Database.EnsureCreatedAsync();
+    }
+    else
+    {
+        await db.Database.MigrateAsync();
+    }
+
     await ReferenceDataSeeder.SeedAsync(db);
 }
 
