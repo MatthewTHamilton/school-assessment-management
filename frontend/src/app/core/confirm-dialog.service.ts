@@ -20,7 +20,9 @@ export class ConfirmDialogService {
   private resolveFn: ((value: boolean) => void) | null = null;
 
   confirm(options: ConfirmDialogOptions): Promise<boolean> {
-    this.close(false);
+    if (this.resolveFn) {
+      return Promise.resolve(false);
+    }
 
     return new Promise((resolve) => {
       this.resolveFn = resolve;

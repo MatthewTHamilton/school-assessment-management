@@ -14,10 +14,7 @@ public class StudentAssignmentService(SamsDbContext db, ICurrentUser currentUser
         var learnerId = currentUser.LearnerId
             ?? throw new ApiException("Student account is not linked to a learner.", statusCode: 403);
 
-        var classIds = await db.ClassEnrolments.AsNoTracking()
-            .Where(e => e.LearnerId == learnerId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
-            .Select(e => e.SchoolClassId)
-            .ToListAsync(ct);
+        var classIds = await ActiveEnrolmentQueries.ClassIdsForLearner(db, learnerId).ToListAsync(ct);
 
         if (classIds.Count == 0)
         {

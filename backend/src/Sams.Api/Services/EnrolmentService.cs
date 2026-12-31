@@ -12,16 +12,10 @@ public class EnrolmentService(SamsDbContext db, SchoolClassAccess classAccess)
     {
         await classAccess.RequireAsync(classId, ct: ct);
 
-        return await db.ClassEnrolments.AsNoTracking()
-            .Where(e => e.SchoolClassId == classId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
-            .Include(e => e.Learner)
-            .OrderBy(e => e.Learner.LastName)
-            .ThenBy(e => e.Learner.FirstName)
-            .Select(e => new ClassLearnerDto(
-                e.LearnerId,
-                e.Learner.FirstName,
-                e.Learner.LastName,
-                e.Learner.StudentNumber))
+        return await ActiveEnrolmentQueries.LearnersInClass(db, classId)
+            .OrderBy(l => l.LastName)
+            .ThenBy(l => l.FirstName)
+            .Select(l => new ClassLearnerDto(l.Id, l.FirstName, l.LastName, l.StudentNumber))
             .ToListAsync(ct);
     }
 

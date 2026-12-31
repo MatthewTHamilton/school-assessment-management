@@ -19,12 +19,9 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
 
         await EnsureClassAccessForMarksAsync(assignment.SchoolClassId, ct);
 
-        var learners = await db.ClassEnrolments.AsNoTracking()
-            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
-            .Include(e => e.Learner)
-            .OrderBy(e => e.Learner.LastName)
-            .ThenBy(e => e.Learner.FirstName)
-            .Select(e => e.Learner)
+        var learners = await ActiveEnrolmentQueries.LearnersInClass(db, assignment.SchoolClassId)
+            .OrderBy(l => l.LastName)
+            .ThenBy(l => l.FirstName)
             .ToListAsync(ct);
 
         var marks = await db.Marks.AsNoTracking()
@@ -68,9 +65,8 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
             throw new ApiException("Marks cannot be changed on a closed assignment.");
         }
 
-        var enrolledIds = await db.ClassEnrolments
-            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
-            .Select(e => e.LearnerId)
+        var enrolledIds = await ActiveEnrolmentQueries.LearnersInClass(db, assignment.SchoolClassId)
+            .Select(l => l.Id)
             .ToListAsync(ct);
 
         var enrolledSet = enrolledIds.ToHashSet();
@@ -142,13 +138,8 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
             var learnerId = currentUser.LearnerId
                 ?? throw new ApiException("Student account is not linked to a learner.", statusCode: 403);
 
-            var enrolled = await db.ClassEnrolments.AsNoTracking()
-                .AnyAsync(
-                    e => e.SchoolClassId == classId
-                        && e.LearnerId == learnerId
-                        && e.RemovedAtUtc == null
-                        && !e.Learner.IsArchived,
-                    ct);
+            var enrolled = await ActiveEnrolmentQueries.LearnersInClass(db, classId)
+                .AnyAsync(l => l.Id == learnerId, ct);
 
             if (!enrolled)
             {
