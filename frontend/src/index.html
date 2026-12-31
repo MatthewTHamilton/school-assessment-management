@@ -1,11 +1,36 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>School Assessment Management System</title>
-  <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-</head>
-<body><app-root></app-root></body>
+  <head>
+    <meta charset="utf-8" />
+    <title>School Assessment Management System</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e6f7f5" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('sams-ui-theme');
+          var parsed = raw ? JSON.parse(raw) : null;
+          var mode =
+            parsed && (parsed.mode === 'dark' || parsed.mode === 'light')
+              ? parsed.mode
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
+          var palette =
+            parsed &&
+            ['teal', 'indigo', 'forest', 'amber'].indexOf(parsed.palette) >= 0
+              ? parsed.palette
+              : 'teal';
+          document.documentElement.dataset.theme = mode;
+          document.documentElement.dataset.palette = palette;
+          document.documentElement.style.colorScheme = mode;
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
 </html>

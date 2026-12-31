@@ -1,20 +1,56 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AlertBanner } from '../shared/alert-banner';
+import { PALETTE_OPTIONS, ThemeService } from './theme.service';
 
 @Component({
   selector: 'app-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive, AlertBanner],
   template: `
-    <div class="skip-link"><a href="#main">Skip to main content</a></div>
+    <div class="skip-link">
+      <a href="#main">Skip to main content</a>
+    </div>
     <div class="layout">
       <nav class="sidebar" aria-label="Primary">
         <p class="brand">SAMS</p>
-        <ul>
+        <ul class="nav">
           <li><a routerLink="/classes" routerLinkActive="active">Classes</a></li>
           <li><a routerLink="/learners" routerLinkActive="active">Learners</a></li>
           <li><a routerLink="/assessments" routerLinkActive="active">Assessments</a></li>
         </ul>
+
+        <section class="theme-panel" aria-labelledby="appearance-heading">
+          <h2 id="appearance-heading">Appearance</h2>
+          <button
+            type="button"
+            class="btn mode-toggle"
+            (click)="theme.toggleMode()"
+            [attr.aria-pressed]="theme.mode() === 'dark'"
+          >
+            {{ theme.mode() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode' }}
+          </button>
+
+          <fieldset class="palettes">
+            <legend>Accent colour</legend>
+            <div class="swatches">
+              @for (p of palettes; track p.id) {
+                <button
+                  type="button"
+                  class="swatch"
+                  [class.selected]="theme.palette() === p.id"
+                  [attr.data-palette]="p.id"
+                  [attr.aria-pressed]="theme.palette() === p.id"
+                  [attr.aria-label]="p.label + ': ' + p.hint"
+                  [title]="p.hint"
+                  (click)="theme.setPalette(p.id)"
+                >
+                  <span class="swatch-dot"></span>
+                  <span class="swatch-label">{{ p.label }}</span>
+                </button>
+              }
+            </div>
+          </fieldset>
+        </section>
       </nav>
       <main id="main" class="content">
         <app-alert-banner />
@@ -23,14 +59,150 @@ import { AlertBanner } from '../shared/alert-banner';
     </div>
   `,
   styles: `
-    :host { display: block; min-height: 100vh; }
-    .layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
-    .sidebar { border-right: 1px solid #e0e0e0; padding: 1.5rem 1rem; background: #fafafa; }
-    .brand { font-weight: 700; margin: 0 0 1.5rem; }
-    ul { list-style: none; margin: 0; padding: 0; }
-    a { display: block; padding: 0.5rem 0.75rem; border-radius: 6px; color: inherit; text-decoration: none; }
-    a.active, a:hover { background: #e3f2fd; color: #1565c0; }
-    .content { padding: 1.5rem clamp(1rem, 3vw, 2.5rem); max-width: 1100px; }
+    :host {
+      display: block;
+      min-height: 100vh;
+    }
+    .skip-link a {
+      position: absolute;
+      left: -9999px;
+    }
+    .skip-link a:focus {
+      left: 1rem;
+      top: 1rem;
+      background: var(--bg-surface);
+      padding: 0.5rem 1rem;
+      z-index: 10;
+      border-radius: 6px;
+      box-shadow: var(--shadow-sm);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(220px, 260px) 1fr;
+      min-height: 100vh;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 1rem;
+      background: var(--bg-sidebar);
+    }
+    .brand {
+      font-weight: 700;
+      margin: 0 0 1.25rem;
+      font-size: 1.15rem;
+      letter-spacing: 0.06em;
+      color: var(--accent-strong);
+    }
+    .nav {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      flex: 1;
+    }
+    .nav a {
+      display: block;
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .nav a.active,
+    .nav a:hover {
+      background: var(--nav-active-bg);
+      color: var(--accent-strong);
+    }
+    .content {
+      padding: 1.5rem clamp(1rem, 3vw, 2.5rem);
+      max-width: 1100px;
+    }
+    .theme-panel {
+      margin-top: auto;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .theme-panel h2 {
+      margin: 0 0 0.65rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+    .mode-toggle {
+      width: 100%;
+      margin-bottom: 0.75rem;
+    }
+    .palettes {
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+    .palettes legend {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.35rem;
+    }
+    .swatches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.35rem;
+    }
+    .swatch {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.45rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8rem;
+      color: var(--text);
+    }
+    .swatch.selected {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .swatch-dot {
+      width: 0.75rem;
+      height: 0.75rem;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .swatch[data-palette='teal'] .swatch-dot {
+      background: #0d9488;
+    }
+    .swatch[data-palette='indigo'] .swatch-dot {
+      background: #4f46e5;
+    }
+    .swatch[data-palette='forest'] .swatch-dot {
+      background: #2d6a4f;
+    }
+    .swatch[data-palette='amber'] .swatch-dot {
+      background: #d97706;
+    }
+    @media (max-width: 768px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+      .nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        flex: none;
+      }
+      .theme-panel {
+        margin-top: 1rem;
+      }
+    }
   `,
 })
-export class AppShell {}
+export class AppShell {
+  protected readonly theme = inject(ThemeService);
+  protected readonly palettes = PALETTE_OPTIONS;
+}
