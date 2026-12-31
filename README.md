@@ -63,6 +63,7 @@ You can create a class (e.g. **Grade 10 IT A**, Grade 10, Information Technology
 - [ERD notes](docs/erd.md)
 - [API overview](docs/api.md)
 - [ADRs](docs/adr/)
+- [Commit standards](docs/commit-standards.md) (portfolio-friendly messages and author)
 
 ## License
 

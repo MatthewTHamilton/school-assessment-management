@@ -1,0 +1,12 @@
+#!/bin/sh
+# Reject commit messages that reference AI IDE vendors (portfolio hygiene).
+msg_file="$1"
+msg=$(cat "$msg_file")
+
+if printf '%s' "$msg" | grep -qiE '(cursor|grok|composer|copilot|chatgpt|claude code|co-authored-by:.*(cursor|grok))'; then
+  echo "commit-msg hook: remove references to Cursor, Grok, or similar tooling from the commit message." >&2
+  echo "See docs/commit-standards.md" >&2
+  exit 1
+fi
+
+exit 0

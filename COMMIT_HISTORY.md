@@ -15,11 +15,13 @@ Logical order for reviewing this portfolio monorepo:
 11. `feat(web): add dark mode and accent colour palettes`
 12. `chore: add script to finish layered git history on PowerShell 5`
 
-**Note:** Commits use a local author (`SAMS Portfolio <sams-dev@localhost>`) until you set your own identity. Before pushing, run:
+**Note:** Early commits may use `SAMS Portfolio <sams-dev@localhost>`. For new work, set your GitHub author (repo-local only):
 
 ```bash
-git config user.name "Your Name"
-git config user.email "your.email@example.com"
+git config user.name "Matthew Hamilton"
+git config user.email "MatthewTHamilton@users.noreply.github.com"
 ```
 
-To rewrite authors on all commits: `git rebase -i --root` and use `exec` with `git commit --amend --reset-author`, or use `git filter-repo` / GitHub’s **Squash** only if you prefer a single commit on push (not required).
+**Commit hygiene:** No Cursor/Grok (or similar) in messages or `Co-authored-by` lines. See [docs/commit-standards.md](docs/commit-standards.md). Optional: `.\scripts\install-git-hooks.ps1`.
+
+To rewrite authors on all commits (only if you accept rewriting shared history): `git filter-repo` or an interactive rebase from root — not required for new commits going forward.
