@@ -13,3 +13,13 @@ Logical order for reviewing this portfolio monorepo:
 9. `docs: add architecture notes, ADR, and GitHub Actions CI`
 10. `chore(api): enable SQLite for local development without Docker`
 11. `feat(web): add dark mode and accent colour palettes`
+12. `chore: add script to finish layered git history on PowerShell 5`
+
+**Note:** Commits use a local author (`SAMS Portfolio <sams-dev@localhost>`) until you set your own identity. Before pushing, run:
+
+```bash
+git config user.name "Your Name"
+git config user.email "your.email@example.com"
+```
+
+To rewrite authors on all commits: `git rebase -i --root` and use `exec` with `git commit --amend --reset-author`, or use `git filter-repo` / GitHub’s **Squash** only if you prefer a single commit on push (not required).
