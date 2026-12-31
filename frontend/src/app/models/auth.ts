@@ -13,6 +13,7 @@ export const Permissions = {
   marksEdit: 'marks.edit',
   usersView: 'users.view',
   usersEdit: 'users.edit',
+  usersDelete: 'users.delete',
 } as const;
 
 export type Permission = (typeof Permissions)[keyof typeof Permissions];

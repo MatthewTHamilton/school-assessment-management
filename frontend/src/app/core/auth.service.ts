@@ -45,6 +45,16 @@ export class AuthService {
     return this.profileSignal()?.permissions.includes(permission) ?? false;
   }
 
+  /** Reload permissions from the API (e.g. after backend permission changes). */
+  async refreshProfile(): Promise<void> {
+    if (!this.tokenSignal()) {
+      return;
+    }
+
+    const profile = await firstValueFrom(this.api.me());
+    this.profileSignal.set(profile);
+  }
+
   async login(email: string, password: string): Promise<void> {
     const response = await firstValueFrom(this.api.login(email, password));
     localStorage.setItem(TOKEN_KEY, response.accessToken);

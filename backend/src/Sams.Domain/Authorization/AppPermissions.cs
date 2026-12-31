@@ -20,6 +20,7 @@ public static class AppPermissions
 
     public const string UsersView = "users.view";
     public const string UsersEdit = "users.edit";
+    public const string UsersDelete = "users.delete";
 
     public static IReadOnlyList<string> All { get; } =
     [
@@ -35,6 +36,7 @@ public static class AppPermissions
         MarksEdit,
         UsersView,
         UsersEdit,
+        UsersDelete,
     ];
 
     public static IReadOnlyList<string> ForRole(Enums.UserRole role) => role switch

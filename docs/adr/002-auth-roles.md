@@ -14,7 +14,7 @@ SAMS must support **Admin**, **Teacher**, and **Student** accounts with separate
 - **JWT bearer** tokens; permission claims issued at login (`classes.view`, `classes.edit`, …).
 - **Roles map to permission sets** in `AppPermissions.ForRole` (admins all; teachers classes/assessments/assignments/marks plus learner view for enrolment; students assignments view and marks view/edit for own row only).
 - **API** endpoints protected with `[Authorize(Policy = …)]`; **Angular** route guards and nav visibility mirror the same permission strings.
-- **Admin** creates users via `POST /api/v1/users` with role on creation.
+- **Admin** creates users via `POST /api/v1/users` and deletes them via `DELETE /api/v1/users/{id}` (`users.delete` permission; admins only).
 
 ## Consequences
 

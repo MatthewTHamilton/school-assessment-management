@@ -9,7 +9,7 @@ using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class UserAdminService(UserManager<ApplicationUser> userManager, SamsDbContext db)
+public class UserAdminService(UserManager<ApplicationUser> userManager, SamsDbContext db, ICurrentUser currentUser)
 {
     public async Task<IReadOnlyList<UserSummaryResponse>> ListAsync(CancellationToken ct = default) =>
         await userManager.Users
@@ -75,5 +75,31 @@ public class UserAdminService(UserManager<ApplicationUser> userManager, SamsDbCo
         await userManager.AddToRoleAsync(user, request.Role.ToString());
 
         return new UserSummaryResponse(user.Id, email, user.DisplayName, user.Role, user.LearnerId);
+    }
+
+    public async Task DeleteAsync(Guid userId, CancellationToken ct = default)
+    {
+        if (currentUser.UserId == userId)
+        {
+            throw new ApiException("You cannot delete your own account.");
+        }
+
+        var user = await userManager.FindByIdAsync(userId.ToString())
+            ?? throw new NotFoundException("User not found.");
+
+        if (user.Role == UserRole.Admin)
+        {
+            var adminCount = await userManager.Users.CountAsync(u => u.Role == UserRole.Admin, ct);
+            if (adminCount <= 1)
+            {
+                throw new ApiException("Cannot delete the last administrator account.");
+            }
+        }
+
+        var result = await userManager.DeleteAsync(user);
+        if (!result.Succeeded)
+        {
+            throw new ApiException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
     }
 }

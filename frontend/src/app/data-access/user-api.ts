@@ -15,4 +15,8 @@ export class UserApi {
   create(body: CreateUserRequest) {
     return this.http.post<UserSummary>(this.base, body);
   }
+
+  delete(id: string) {
+    return this.http.delete<void>(`${this.base}/${id}`);
+  }
 }

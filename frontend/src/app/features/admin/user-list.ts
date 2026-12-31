@@ -1,9 +1,10 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
+import { AuthService } from '../../core/auth.service';
 import { UserApi } from '../../data-access/user-api';
 import { LearnerApi } from '../../data-access/learner-api';
-import { CreateUserRequest, UserRole, UserSummary } from '../../models/auth';
+import { CreateUserRequest, Permissions, UserRole, UserSummary } from '../../models/auth';
 import { LearnerSummary } from '../../models/learner';
 import { PageHeader } from '../../shared/page-header';
 
@@ -52,31 +53,68 @@ import { PageHeader } from '../../shared/page-header';
         <p class="hint" role="status">{{ message() }}</p>
       }
     </section>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Email</th>
-            <th scope="col">Name</th>
-            <th scope="col">Role</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (u of users(); track u.id) {
+    <section aria-labelledby="accounts-heading">
+      <h2 id="accounts-heading">Accounts</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
             <tr>
-              <td>{{ u.email }}</td>
-              <td>{{ u.displayName }}</td>
-              <td>{{ u.role }}</td>
+              <th scope="col">Email</th>
+              <th scope="col">Name</th>
+              <th scope="col">Role</th>
+              @if (canDeleteUsers()) {
+                <th scope="col">Actions</th>
+              }
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            @for (u of users(); track u.id) {
+              <tr>
+                <td>{{ u.email }}</td>
+                <td>{{ u.displayName }}</td>
+                <td>{{ u.role }}</td>
+                @if (canDeleteUsers()) {
+                  <td>
+                    @if (!isCurrentUser(u)) {
+                      <button
+                        type="button"
+                        class="btn danger"
+                        [attr.aria-label]="'Delete account ' + u.email"
+                        (click)="remove(u)"
+                      >
+                        Delete
+                      </button>
+                    } @else {
+                      <span class="hint">Current session</span>
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `,
+  styles: `
+    section h2 {
+      margin: 0 0 1rem;
+      font-size: 1.2rem;
+    }
+    td .btn.danger {
+      min-width: 5.5rem;
+    }
   `,
 })
 export class UserList implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   private readonly usersApi = inject(UserApi);
   private readonly learnerApi = inject(LearnerApi);
+
+  readonly canDeleteUsers = computed(
+    () => this.auth.role() === 'Admin' || this.auth.can(Permissions.usersDelete),
+  );
 
   readonly users = signal<UserSummary[]>([]);
   readonly learners = signal<LearnerSummary[]>([]);
@@ -90,6 +128,7 @@ export class UserList implements OnInit {
   learnerId: string | null = null;
 
   async ngOnInit(): Promise<void> {
+    await this.auth.refreshProfile();
     await this.reload();
     const learnersPage = await firstValueFrom(this.learnerApi.list(undefined, false, 1, 200));
     this.learners.set(learnersPage.items);
@@ -111,6 +150,27 @@ export class UserList implements OnInit {
       this.email = '';
       this.password = '';
       this.displayName = '';
+      await this.reload();
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  isCurrentUser(user: UserSummary): boolean {
+    const me = this.auth.profile()?.id;
+    return !!me && me.toLowerCase() === user.id.toLowerCase();
+  }
+
+  async remove(user: UserSummary): Promise<void> {
+    const ok = confirm(`Delete account ${user.email}? This cannot be undone.`);
+    if (!ok) {
+      return;
+    }
+    this.message.set('');
+    this.busy.set(true);
+    try {
+      await firstValueFrom(this.usersApi.delete(user.id));
+      this.message.set('User deleted.');
       await this.reload();
     } finally {
       this.busy.set(false);

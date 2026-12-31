@@ -23,4 +23,12 @@ public class UsersController(UserAdminService service) : ControllerBase
         var created = await service.CreateAsync(request, ct);
         return CreatedAtAction(nameof(List), created);
     }
+
+    [Authorize(Policy = AppPermissions.UsersDelete)]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await service.DeleteAsync(id, ct);
+        return NoContent();
+    }
 }
