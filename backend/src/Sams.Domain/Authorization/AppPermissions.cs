@@ -45,7 +45,6 @@ public static class AppPermissions
         Enums.UserRole.Teacher =>
         [
             ClassesView,
-            ClassesEdit,
             AssessmentsView,
             AssessmentsEdit,
             AssignmentsView,

@@ -35,21 +35,6 @@ public class SchoolClassAccess(SamsDbContext db, ICurrentUser currentUser)
 
     public async Task<Guid> ResolveTeacherIdForCreateAsync(Guid? requestedTeacherId, CancellationToken ct)
     {
-        if (currentUser.Role == UserRole.Teacher)
-        {
-            if (currentUser.UserId is null)
-            {
-                throw new ApiException("Teacher account is not valid.", statusCode: 403);
-            }
-
-            if (requestedTeacherId is Guid other && other != currentUser.UserId)
-            {
-                throw new ApiException("Teachers may only create classes assigned to themselves.", statusCode: 403);
-            }
-
-            return currentUser.UserId.Value;
-        }
-
         if (!requestedTeacherId.HasValue)
         {
             throw new ApiException("A teacher must be assigned to the class.");
@@ -59,26 +44,8 @@ public class SchoolClassAccess(SamsDbContext db, ICurrentUser currentUser)
         return requestedTeacherId.Value;
     }
 
-    public async Task<Guid> ResolveTeacherIdForUpdateAsync(Guid? requestedTeacherId, CancellationToken ct)
-    {
-        if (currentUser.Role == UserRole.Teacher)
-        {
-            if (currentUser.UserId is null)
-            {
-                throw new ApiException("Teacher account is not valid.", statusCode: 403);
-            }
-
-            return currentUser.UserId.Value;
-        }
-
-        if (!requestedTeacherId.HasValue)
-        {
-            throw new ApiException("A teacher must be assigned to the class.");
-        }
-
-        await ValidateTeacherUserAsync(requestedTeacherId.Value, ct);
-        return requestedTeacherId.Value;
-    }
+    public async Task<Guid> ResolveTeacherIdForUpdateAsync(Guid? requestedTeacherId, CancellationToken ct) =>
+        await ResolveTeacherIdForCreateAsync(requestedTeacherId, ct);
 
     public async Task ValidateTeacherUserAsync(Guid teacherUserId, CancellationToken ct)
     {
