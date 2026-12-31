@@ -1,0 +1,26 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+
+# IDE
+.vs/
+.idea/
+
+# Local dev SQLite (no Docker)
+**/sams-dev.db
+**/sams-dev.db-*
+
+# Secrets
+.env
+**/appsettings.*.local.json
+
+# OS
+Thumbs.db
+.DS_Store
