@@ -6,6 +6,8 @@ import { AssessmentApi } from '../../data-access/assessment-api';
 import { ReferenceApi } from '../../data-access/reference-api';
 import { AssessmentSummary } from '../../models/assessment';
 import { Grade, Subject } from '../../models/reference';
+import { AuthService } from '../../core/auth.service';
+import { Permissions } from '../../models/auth';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -27,7 +29,9 @@ import { PageHeader } from '../../shared/page-header';
           <option [ngValue]="g.id">{{ g.displayName }}</option>
         }
       </select>
-      <a class="btn primary" routerLink="/assessments/new">New assessment</a>
+      @if (auth.can(Permissions.assessmentsEdit)) {
+        <a class="btn primary" routerLink="/assessments/new">New assessment</a>
+      }
     </div>
     <table>
       <thead>
@@ -54,6 +58,8 @@ import { PageHeader } from '../../shared/page-header';
   `,
 })
 export class AssessmentList implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   private readonly api = inject(AssessmentApi);
   private readonly reference = inject(ReferenceApi);
 

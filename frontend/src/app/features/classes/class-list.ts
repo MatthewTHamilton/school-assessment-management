@@ -6,6 +6,8 @@ import { ReferenceApi } from '../../data-access/reference-api';
 import { SchoolClassApi } from '../../data-access/school-class-api';
 import { AcademicYear } from '../../models/reference';
 import { SchoolClassSummary } from '../../models/school-class';
+import { AuthService } from '../../core/auth.service';
+import { Permissions } from '../../models/auth';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -27,7 +29,9 @@ import { PageHeader } from '../../shared/page-header';
         <input type="checkbox" [(ngModel)]="includeArchived" (ngModelChange)="reload()" />
         Show archived
       </label>
-      <a class="btn primary" routerLink="/classes/new">New class</a>
+      @if (auth.can(Permissions.classesEdit)) {
+        <a class="btn primary" routerLink="/classes/new">New class</a>
+      }
     </div>
     @if (loading()) {
       <p>Loading…</p>
@@ -65,6 +69,8 @@ import { PageHeader } from '../../shared/page-header';
   host: { class: 'block' },
 })
 export class ClassList implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   private readonly classesApi = inject(SchoolClassApi);
   private readonly reference = inject(ReferenceApi);
 

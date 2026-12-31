@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LearnerApi } from '../../data-access/learner-api';
 import { LearnerDetail as LearnerDetailModel } from '../../models/learner';
+import { AuthService } from '../../core/auth.service';
+import { Permissions } from '../../models/auth';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -13,15 +15,19 @@ import { PageHeader } from '../../shared/page-header';
       <app-page-header [title]="l.lastName + ', ' + l.firstName" />
       <p>Student number: {{ l.studentNumber ?? '—' }}</p>
       <div class="actions actions--page">
-        <a class="btn" [routerLink]="['/learners', l.id, 'edit']">Edit</a>
-        @if (!l.isArchived) {
-          <button type="button" class="btn danger" (click)="archive()">Archive</button>
+        @if (auth.can(Permissions.learnersEdit)) {
+          <a class="btn" [routerLink]="['/learners', l.id, 'edit']">Edit</a>
+          @if (!l.isArchived) {
+            <button type="button" class="btn danger" (click)="archive()">Archive</button>
+          }
         }
       </div>
     }
   `,
 })
 export class LearnerDetail implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   readonly id = input.required<string>();
   private readonly api = inject(LearnerApi);
   readonly learner = signal<LearnerDetailModel | null>(null);

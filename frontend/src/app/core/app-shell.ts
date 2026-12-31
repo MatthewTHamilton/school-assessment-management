@@ -1,6 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Permissions } from '../models/auth';
 import { AlertBanner } from '../shared/alert-banner';
+import { AuthService } from './auth.service';
 import { PALETTE_OPTIONS, ThemeService } from './theme.service';
 
 @Component({
@@ -14,10 +16,29 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
       <nav class="sidebar" aria-label="Primary">
         <p class="brand">SAMS</p>
         <ul class="nav">
-          <li><a routerLink="/classes" routerLinkActive="active">Classes</a></li>
-          <li><a routerLink="/learners" routerLinkActive="active">Learners</a></li>
-          <li><a routerLink="/assessments" routerLinkActive="active">Assessments</a></li>
+          @if (auth.can(Permissions.classesView)) {
+            <li><a routerLink="/classes" routerLinkActive="active">Classes</a></li>
+          }
+          @if (auth.can(Permissions.learnersView)) {
+            <li><a routerLink="/learners" routerLinkActive="active">Learners</a></li>
+          }
+          @if (auth.can(Permissions.assessmentsView)) {
+            <li><a routerLink="/assessments" routerLinkActive="active">Assessments</a></li>
+          }
+          @if (auth.can(Permissions.assignmentsView) && auth.role() === 'Student') {
+            <li><a routerLink="/my-assignments" routerLinkActive="active">My assignments</a></li>
+          }
+          @if (auth.can(Permissions.usersView)) {
+            <li><a routerLink="/users" routerLinkActive="active">Users</a></li>
+          }
         </ul>
+        @if (auth.profile(); as user) {
+          <p class="user">
+            {{ user.displayName }}
+            <span class="user-role">{{ user.role }}</span>
+          </p>
+          <button type="button" class="btn sign-out" (click)="auth.logout()">Sign out</button>
+        }
 
         <section class="theme-panel" aria-labelledby="appearance-heading">
           <h2 id="appearance-heading">Appearance</h2>
@@ -120,6 +141,20 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
       padding: 2rem clamp(1.25rem, 3vw, 2.75rem) 2.5rem;
       max-width: 1100px;
     }
+    .user {
+      margin: 1.25rem 0 0.5rem;
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+    .user-role {
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+    .sign-out {
+      width: 100%;
+      margin-bottom: 0.5rem;
+    }
     .theme-panel {
       margin-top: auto;
       padding-top: 1rem;
@@ -204,5 +239,7 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
 })
 export class AppShell {
   protected readonly theme = inject(ThemeService);
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   protected readonly palettes = PALETTE_OPTIONS;
 }

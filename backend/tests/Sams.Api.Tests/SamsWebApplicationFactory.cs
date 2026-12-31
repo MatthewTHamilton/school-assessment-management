@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Sams.Infrastructure.Identity;
 using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Tests;
@@ -37,6 +39,9 @@ public class SamsWebApplicationFactory : WebApplicationFactory<Program>, IAsyncL
             var db = scope.ServiceProvider.GetRequiredService<SamsDbContext>();
             await db.Database.EnsureCreatedAsync();
             await ReferenceDataSeeder.SeedAsync(db);
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+            await IdentitySeeder.SeedAsync(userManager, roleManager);
             _initialized = true;
         }
         finally

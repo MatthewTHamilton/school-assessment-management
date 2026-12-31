@@ -9,6 +9,8 @@ import { AssessmentAssignmentSummary, AssessmentSummary, AssignmentStatus } from
 import { ClassLearner } from '../../models/enrolment';
 import { SchoolClassDetail } from '../../models/school-class';
 import { LearnerSummary } from '../../models/learner';
+import { AuthService } from '../../core/auth.service';
+import { Permissions } from '../../models/auth';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -18,7 +20,7 @@ import { PageHeader } from '../../shared/page-header';
     @if (detail(); as c) {
       <app-page-header [title]="c.name" [subtitle]="c.gradeDisplayName + ' · ' + c.subjectName + ' · ' + c.academicYear" />
       <div class="actions actions--page">
-        @if (!c.isArchived) {
+        @if (!c.isArchived && auth.can(Permissions.classesEdit)) {
           <a class="btn" [routerLink]="['/classes', c.id, 'edit']">Edit</a>
           <button type="button" class="btn danger" (click)="archive()">Archive</button>
         }
@@ -27,7 +29,7 @@ import { PageHeader } from '../../shared/page-header';
 
       <section aria-labelledby="learners-heading">
         <h2 id="learners-heading">Learners</h2>
-        @if (!c.isArchived) {
+        @if (!c.isArchived && auth.can(Permissions.classesEdit)) {
           <div class="row">
             <label>
               Enrol learner
@@ -45,7 +47,7 @@ import { PageHeader } from '../../shared/page-header';
           @for (l of learners(); track l.learnerId) {
             <li>
               {{ l.lastName }}, {{ l.firstName }}
-              @if (!c.isArchived) {
+              @if (!c.isArchived && auth.can(Permissions.classesEdit)) {
                 <button type="button" class="link" (click)="remove(l.learnerId)">Remove</button>
               }
             </li>
@@ -57,7 +59,7 @@ import { PageHeader } from '../../shared/page-header';
 
       <section aria-labelledby="assignments-heading">
         <h2 id="assignments-heading">Assessment assignments</h2>
-        @if (!c.isArchived) {
+        @if (!c.isArchived && auth.can(Permissions.assignmentsEdit)) {
           <div class="row">
             <label>
               Assessment
@@ -104,6 +106,8 @@ import { PageHeader } from '../../shared/page-header';
 export class ClassDetail implements OnInit {
   readonly id = input.required<string>();
 
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   private readonly classesApi = inject(SchoolClassApi);
   private readonly learnerApi = inject(LearnerApi);
   private readonly assessmentApi = inject(AssessmentApi);

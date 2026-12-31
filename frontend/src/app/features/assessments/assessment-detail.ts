@@ -3,6 +3,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AssessmentApi } from '../../data-access/assessment-api';
 import { AssessmentDetail as AssessmentDetailModel } from '../../models/assessment';
+import { AuthService } from '../../core/auth.service';
+import { Permissions } from '../../models/auth';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -17,10 +19,12 @@ import { PageHeader } from '../../shared/page-header';
       }
       <p class="mono">ID: {{ a.id }}</p>
       <div class="actions actions--page">
-        <a class="btn" [routerLink]="['/assessments', a.id, 'edit']">Edit</a>
-        <button type="button" class="btn" (click)="duplicate()">Duplicate</button>
-        @if (!a.isArchived) {
-          <button type="button" class="btn danger" (click)="archive()">Archive</button>
+        @if (auth.can(Permissions.assessmentsEdit)) {
+          <a class="btn" [routerLink]="['/assessments', a.id, 'edit']">Edit</a>
+          <button type="button" class="btn" (click)="duplicate()">Duplicate</button>
+          @if (!a.isArchived) {
+            <button type="button" class="btn danger" (click)="archive()">Archive</button>
+          }
         }
       </div>
     }
@@ -28,6 +32,8 @@ import { PageHeader } from '../../shared/page-header';
   styles: ``,
 })
 export class AssessmentDetail implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   readonly id = input.required<string>();
   private readonly api = inject(AssessmentApi);
   readonly item = signal<AssessmentDetailModel | null>(null);

@@ -1,13 +1,14 @@
 using Microsoft.EntityFrameworkCore;
 using Sams.Api.Exceptions;
 using Sams.Api.Models.Marks;
+using Sams.Domain.Authorization;
 using Sams.Domain.Entities;
 using Sams.Domain.Enums;
 using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class MarkService(SamsDbContext db)
+public class MarkService(SamsDbContext db, ICurrentUser currentUser)
 {
     public async Task<IReadOnlyList<MarkRowDto>> GetMarkSheetAsync(Guid assignmentId, CancellationToken ct = default)
     {
@@ -28,7 +29,7 @@ public class MarkService(SamsDbContext db)
             .Where(m => m.AssessmentAssignmentId == assignmentId)
             .ToDictionaryAsync(m => m.LearnerId, ct);
 
-        return learners.Select(l =>
+        var rows = learners.Select(l =>
         {
             marks.TryGetValue(l.Id, out var mark);
             var score = mark?.Score;
@@ -40,6 +41,15 @@ public class MarkService(SamsDbContext db)
                 score is null ? null : Math.Round(score.Value / assignment.MaxMarksSnapshot * 100, 2),
                 score is null);
         }).ToList();
+
+        if (currentUser.Role == UserRole.Student)
+        {
+            var learnerId = currentUser.LearnerId
+                ?? throw new ApiException("Student account is not linked to a learner.", statusCode: 403);
+            rows = rows.Where(r => r.LearnerId == learnerId).ToList();
+        }
+
+        return rows;
     }
 
     public async Task SaveMarksAsync(Guid assignmentId, SaveMarksRequest request, CancellationToken ct = default)
@@ -61,7 +71,24 @@ public class MarkService(SamsDbContext db)
 
         var enrolledSet = enrolledIds.ToHashSet();
 
-        foreach (var item in request.Marks)
+        var marksToSave = request.Marks;
+        if (currentUser.Role == UserRole.Student)
+        {
+            if (!currentUser.HasPermission(AppPermissions.MarksEdit))
+            {
+                throw new ApiException("You do not have permission to submit marks.", statusCode: 403);
+            }
+
+            var learnerId = currentUser.LearnerId
+                ?? throw new ApiException("Student account is not linked to a learner.", statusCode: 403);
+
+            if (marksToSave.Any(m => m.LearnerId != learnerId))
+            {
+                throw new ApiException("Students may only submit their own mark.", statusCode: 403);
+            }
+        }
+
+        foreach (var item in marksToSave)
         {
             if (!enrolledSet.Contains(item.LearnerId))
             {
@@ -81,7 +108,7 @@ public class MarkService(SamsDbContext db)
 
         var now = DateTime.UtcNow;
 
-        foreach (var item in request.Marks)
+        foreach (var item in marksToSave)
         {
             if (existing.TryGetValue(item.LearnerId, out var mark))
             {

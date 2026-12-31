@@ -6,6 +6,7 @@ import { AssessmentApi } from '../../data-access/assessment-api';
 import { MarkApi } from '../../data-access/mark-api';
 import { AssessmentAssignmentDetail } from '../../models/assessment';
 import { MarkRow } from '../../models/mark';
+import { AuthService } from '../../core/auth.service';
 import { PageHeader } from '../../shared/page-header';
 import { PercentPipe } from '../../shared/percent.pipe';
 
@@ -23,7 +24,11 @@ interface EditableRow extends MarkRow {
         [subtitle]="h.schoolClassName + ' · Max ' + h.maxMarksSnapshot"
       />
       <p class="hint">
-        Leave blank for missing marks. Enter 0 for zero. Tab between fields; press Enter to save row.
+        @if (auth.role() === 'Student') {
+          Enter your mark out of {{ h.maxMarksSnapshot }} and save.
+        } @else {
+          Leave blank for missing marks. Enter 0 for zero. Tab between fields; press Enter to save row.
+        }
       </p>
       <div class="table-wrap">
         <table>
@@ -57,8 +62,14 @@ interface EditableRow extends MarkRow {
         </table>
       </div>
       <div class="actions">
-        <button type="button" class="btn primary" (click)="saveAll()">Save all</button>
-        <a routerLink="/classes">Back to classes</a>
+        <button type="button" class="btn primary" (click)="saveAll()">
+          {{ auth.role() === 'Student' ? 'Save my mark' : 'Save all' }}
+        </button>
+        @if (auth.role() === 'Student') {
+          <a routerLink="/my-assignments">Back to assignments</a>
+        } @else {
+          <a routerLink="/classes">Back to classes</a>
+        }
       </div>
     }
   `,
@@ -71,6 +82,7 @@ interface EditableRow extends MarkRow {
 export class MarkSheet implements OnInit {
   readonly assignmentId = input.required<string>();
 
+  protected readonly auth = inject(AuthService);
   private readonly marksApi = inject(MarkApi);
   private readonly assignmentApi = inject(AssessmentApi);
 

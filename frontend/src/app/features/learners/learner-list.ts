@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { LearnerApi } from '../../data-access/learner-api';
 import { LearnerSummary } from '../../models/learner';
+import { AuthService } from '../../core/auth.service';
+import { Permissions } from '../../models/auth';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -16,7 +18,9 @@ import { PageHeader } from '../../shared/page-header';
         Search
         <input [(ngModel)]="search" (ngModelChange)="reload()" placeholder="Name or student number" />
       </label>
-      <a class="btn primary" routerLink="/learners/new">New learner</a>
+      @if (auth.can(Permissions.learnersEdit)) {
+        <a class="btn primary" routerLink="/learners/new">New learner</a>
+      }
     </div>
     <table>
       <thead>
@@ -39,6 +43,8 @@ import { PageHeader } from '../../shared/page-header';
   `,
 })
 export class LearnerList implements OnInit {
+  protected readonly auth = inject(AuthService);
+  protected readonly Permissions = Permissions;
   private readonly api = inject(LearnerApi);
   readonly learners = signal<LearnerSummary[]>([]);
   search = '';

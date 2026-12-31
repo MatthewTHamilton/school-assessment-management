@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sams.Api.Services;
 
 namespace Sams.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/v1")]
 public class ReferenceController(ReferenceDataService reference) : ControllerBase
 {

@@ -12,6 +12,8 @@ public class SchoolClassEndpointTests(SamsWebApplicationFactory factory) : IClas
     [Fact]
     public async Task CreateAndGetSchoolClass_ReturnsMatchingDetails()
     {
+        await TestAuth.AuthenticateAsAdminAsync(_client);
+
         var years = await _client.GetFromJsonAsync<List<AcademicYearRef>>("/api/v1/academic-years");
         var grades = await _client.GetFromJsonAsync<List<GradeRef>>("/api/v1/grades");
         var subjects = await _client.GetFromJsonAsync<List<SubjectRef>>("/api/v1/subjects");

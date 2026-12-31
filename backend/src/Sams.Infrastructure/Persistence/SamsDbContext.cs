@@ -1,9 +1,13 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Sams.Domain.Entities;
+using Sams.Infrastructure.Identity;
 
 namespace Sams.Infrastructure.Persistence;
 
-public class SamsDbContext(DbContextOptions<SamsDbContext> options) : DbContext(options)
+public class SamsDbContext(DbContextOptions<SamsDbContext> options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<AcademicYear> AcademicYears => Set<AcademicYear>();
     public DbSet<Grade> Grades => Set<Grade>();
@@ -18,6 +22,7 @@ public class SamsDbContext(DbContextOptions<SamsDbContext> options) : DbContext(
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(SamsDbContext).Assembly);
     }
 }
