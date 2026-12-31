@@ -113,6 +113,15 @@ import {
                         [disabled]="disabled()"
                         placeholder="Option label"
                       />
+                      <label class="checkbox correct-flag">
+                        <input
+                          type="checkbox"
+                          [(ngModel)]="option.isCorrect"
+                          [name]="'q-opt-correct-' + si + '-' + qi + '-' + oi"
+                          [disabled]="disabled()"
+                        />
+                        Correct
+                      </label>
                       <button
                         type="button"
                         class="link"
@@ -128,6 +137,72 @@ import {
                   </button>
                 </fieldset>
               }
+
+              <fieldset class="marking-answer">
+                <legend>Marking answer <span class="optional">(teachers only)</span></legend>
+                @switch (question.answerType) {
+                  @case (QuestionAnswerType.TrueFalse) {
+                    <label>
+                      Correct answer
+                      <select
+                        [(ngModel)]="question.modelAnswer"
+                        [name]="'q-model-tf-' + si + '-' + qi"
+                        [disabled]="disabled()"
+                      >
+                        <option [ngValue]="null">Not set</option>
+                        <option ngValue="True">True</option>
+                        <option ngValue="False">False</option>
+                      </select>
+                    </label>
+                  }
+                  @case (QuestionAnswerType.Numeric) {
+                    <label>
+                      Expected value
+                      <input
+                        [(ngModel)]="question.modelAnswer"
+                        [name]="'q-model-num-' + si + '-' + qi"
+                        [disabled]="disabled()"
+                        placeholder="e.g. 42 or 3.14"
+                      />
+                    </label>
+                  }
+                  @case (QuestionAnswerType.ShortText) {
+                    <label>
+                      Model answer
+                      <input
+                        [(ngModel)]="question.modelAnswer"
+                        [name]="'q-model-short-' + si + '-' + qi"
+                        [disabled]="disabled()"
+                      />
+                    </label>
+                  }
+                  @case (QuestionAnswerType.LongText) {
+                    <label>
+                      Marking guidance
+                      <textarea
+                        [(ngModel)]="question.modelAnswer"
+                        [name]="'q-model-long-' + si + '-' + qi"
+                        [disabled]="disabled()"
+                        rows="2"
+                      ></textarea>
+                    </label>
+                  }
+                  @case (QuestionAnswerType.FileUpload) {
+                    <label>
+                      Marking rubric <span class="optional">(optional)</span>
+                      <textarea
+                        [(ngModel)]="question.modelAnswer"
+                        [name]="'q-model-file-' + si + '-' + qi"
+                        [disabled]="disabled()"
+                        rows="2"
+                      ></textarea>
+                    </label>
+                  }
+                  @case (QuestionAnswerType.MultipleChoice) {
+                    <p class="hint">Mark one or more options as <strong>Correct</strong> above.</p>
+                  }
+                }
+              </fieldset>
 
               <button
                 type="button"
@@ -222,6 +297,20 @@ import {
     .remove-q {
       margin-top: 0.75rem;
     }
+    .marking-answer {
+      margin-top: 1rem;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+    }
+    .marking-answer legend {
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+    .correct-flag {
+      white-space: nowrap;
+      font-size: 0.875rem;
+    }
   `,
 })
 export class AssessmentStructureEditor {
@@ -260,15 +349,23 @@ export class AssessmentStructureEditor {
       question.options.length < 2
     ) {
       question.options = [
-        { id: null, label: '', sortOrder: 0 },
-        { id: null, label: '', sortOrder: 1 },
+        { id: null, label: '', sortOrder: 0, isCorrect: false },
+        { id: null, label: '', sortOrder: 1, isCorrect: false },
       ];
+    }
+    if (question.answerType !== QuestionAnswerType.MultipleChoice) {
+      question.modelAnswer = null;
     }
     this.sections.update((list) => [...list]);
   }
 
   addOption(question: AssessmentSection['questions'][number]): void {
-    question.options.push({ id: null, label: '', sortOrder: question.options.length });
+    question.options.push({
+      id: null,
+      label: '',
+      sortOrder: question.options.length,
+      isCorrect: false,
+    });
     this.sections.update((list) => [...list]);
   }
 

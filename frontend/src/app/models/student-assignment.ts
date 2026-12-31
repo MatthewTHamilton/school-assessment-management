@@ -7,5 +7,5 @@ export interface StudentAssignmentListItem {
   status: AssignmentStatus;
   maxMarksSnapshot: number;
   dueDate: string | null;
-  canSubmitMarks: boolean;
+  canViewMarks: boolean;
 }

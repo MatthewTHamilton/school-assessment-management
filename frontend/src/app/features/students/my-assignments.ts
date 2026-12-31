@@ -35,16 +35,26 @@ import { PageHeader } from '../../shared/page-header';
                 <td>{{ a.status }}</td>
                 <td>{{ a.dueDate ?? '—' }}</td>
                 <td>{{ a.maxMarksSnapshot }}</td>
-                <td>
-                  <a class="btn" [routerLink]="['/assignments', a.assignmentId, 'marks']">
-                    {{ a.canSubmitMarks ? 'Open' : 'View' }}
+                <td class="actions-cell">
+                  <a class="btn" [routerLink]="['/assignments', a.assignmentId, 'assessment']">
+                    Questions
                   </a>
+                  @if (a.canViewMarks) {
+                    <a class="btn" [routerLink]="['/assignments', a.assignmentId, 'marks']">View marks</a>
+                  }
                 </td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+    }
+  `,
+  styles: `
+    .actions-cell {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
     }
   `,
 })

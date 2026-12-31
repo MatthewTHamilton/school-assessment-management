@@ -257,6 +257,10 @@ namespace Sams.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("MaxMarks")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ModelAnswer")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Prompt")
                         .IsRequired()
                         .HasMaxLength(4000)
@@ -280,6 +284,9 @@ namespace Sams.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Label")
                         .IsRequired()

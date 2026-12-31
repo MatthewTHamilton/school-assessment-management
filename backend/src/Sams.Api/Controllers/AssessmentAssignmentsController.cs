@@ -9,7 +9,7 @@ namespace Sams.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/v1")]
-public class AssessmentAssignmentsController(AssignmentService service) : ControllerBase
+public class AssessmentAssignmentsController(AssignmentService service, AssessmentService assessments) : ControllerBase
 {
     [Authorize(Policy = AppPermissions.AssignmentsEdit)]
     [HttpPost("assessment-assignments")]
@@ -27,6 +27,11 @@ public class AssessmentAssignmentsController(AssignmentService service) : Contro
     [HttpGet("assessment-assignments/{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct) =>
         Ok(await service.GetAsync(id, ct));
+
+    [Authorize(Policy = AppPermissions.AssignmentsView)]
+    [HttpGet("assessment-assignments/{id:guid}/assessment")]
+    public async Task<IActionResult> GetParticipantAssessment(Guid id, CancellationToken ct) =>
+        Ok(await assessments.GetForAssignmentParticipantAsync(id, ct));
 
     [Authorize(Policy = AppPermissions.AssignmentsEdit)]
     [HttpPatch("assessment-assignments/{id:guid}")]

@@ -7,4 +7,5 @@ public class AssessmentQuestionOption
     public AssessmentQuestion Question { get; set; } = null!;
     public required string Label { get; set; }
     public int SortOrder { get; set; }
+    public bool IsCorrect { get; set; }
 }

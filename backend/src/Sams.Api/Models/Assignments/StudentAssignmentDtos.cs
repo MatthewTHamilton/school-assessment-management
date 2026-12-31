@@ -9,4 +9,4 @@ public record StudentAssignmentListItemDto(
     AssignmentStatus Status,
     decimal MaxMarksSnapshot,
     DateOnly? DueDate,
-    bool CanSubmitMarks);
+    bool CanViewMarks);

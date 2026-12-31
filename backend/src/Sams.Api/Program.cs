@@ -146,6 +146,7 @@ if (!app.Environment.IsEnvironment("Testing"))
     {
         await db.Database.EnsureCreatedAsync();
         await SqliteAssessmentStructureBootstrap.EnsureAsync(db);
+        await SqliteQuestionAnswerKeyBootstrap.EnsureAsync(db);
     }
     else
     {

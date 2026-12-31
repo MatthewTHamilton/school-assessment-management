@@ -12,6 +12,8 @@ public class AssessmentQuestion
     public decimal MaxMarks { get; set; }
     public bool IsRequired { get; set; } = true;
     public int SortOrder { get; set; }
+    /// <summary>Model answer or marking guidance (teacher-only; not shown to students).</summary>
+    public string? ModelAnswer { get; set; }
 
     public ICollection<AssessmentQuestionOption> Options { get; set; } = [];
 }

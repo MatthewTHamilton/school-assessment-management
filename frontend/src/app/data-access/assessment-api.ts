@@ -29,7 +29,8 @@ export type AssessmentWriteBody = {
       maxMarks: number;
       isRequired: boolean;
       sortOrder: number;
-      options: { id: string | null; label: string; sortOrder: number }[];
+      modelAnswer: string | null;
+      options: { id: string | null; label: string; sortOrder: number; isCorrect?: boolean }[];
     }[];
   }[];
 };
@@ -93,5 +94,12 @@ export class AssessmentApi {
 
   getAssignment(id: string) {
     return this.http.get<AssessmentAssignmentDetail>(`${this.base}/assessment-assignments/${id}`);
+  }
+
+  /** Questions and options only — model answers stripped for students. */
+  getAssignmentAssessment(assignmentId: string) {
+    return this.http.get<AssessmentDetail>(
+      `${this.base}/assessment-assignments/${assignmentId}/assessment`,
+    );
   }
 }

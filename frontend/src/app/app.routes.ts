@@ -92,6 +92,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/marks/mark-sheet').then((m) => m.MarkSheet),
       },
       {
+        path: 'assignments/:assignmentId/assessment',
+        canActivate: [permissionGuard(Permissions.marksView)],
+        loadComponent: () =>
+          import('./features/students/assignment-assessment').then((m) => m.AssignmentAssessment),
+      },
+      {
         path: 'users',
         canActivate: [permissionGuard(Permissions.usersView)],
         loadComponent: () => import('./features/admin/user-list').then((m) => m.UserList),

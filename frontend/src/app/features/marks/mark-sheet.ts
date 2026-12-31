@@ -37,9 +37,15 @@ interface EditableRow extends MarkRow {
       @if (saveMessage()) {
         <p class="save-msg" role="status">{{ saveMessage() }}</p>
       }
-      @if (!canEdit()) {
+      @if (studentMarksPending()) {
         <p class="hint banner">
-          @if (h.status === AssignmentStatus.Closed) {
+          Marks are not published yet. You can view your mark after your teacher completes this assessment.
+        </p>
+      } @else if (!canEdit()) {
+        <p class="hint banner">
+          @if (auth.role() === 'Student') {
+            Your published mark (read-only).
+          } @else if (h.status === AssignmentStatus.Closed) {
             This assignment is closed. Marks are read-only.
           } @else {
             You do not have permission to edit marks.
@@ -47,14 +53,11 @@ interface EditableRow extends MarkRow {
         </p>
       } @else {
         <p class="hint">
-          @if (auth.role() === 'Student') {
-            Enter your mark out of {{ h.maxMarksSnapshot }} and save.
-          } @else {
-            Capture marks for each enrolled learner. Leave blank for missing; enter 0 for zero. Press Enter
-            in a row to save that row only, or use Save all.
-          }
+          Capture marks for each enrolled learner. Leave blank for missing; enter 0 for zero. Press Enter in a
+          row to save that row only, or use Save all.
         </p>
       }
+      @if (!studentMarksPending()) {
       <div class="table-wrap">
         <table>
           <thead>
@@ -95,7 +98,9 @@ interface EditableRow extends MarkRow {
           </tbody>
         </table>
       </div>
+      }
       <div class="actions">
+        <a class="btn" [routerLink]="['/assignments', assignmentId(), 'assessment']">View questions</a>
         @if (canEdit()) {
           <button type="button" class="btn primary" (click)="saveAll()" [disabled]="saving()">
             {{ auth.role() === 'Student' ? 'Save my mark' : 'Save all' }}
@@ -143,14 +148,14 @@ export class MarkSheet implements OnInit {
   readonly saving = signal(false);
   readonly saveMessage = signal<string | null>(null);
 
+  readonly studentMarksPending = signal(false);
+
   readonly canEdit = computed(() => {
     const h = this.header();
-    if (!h) {
+    if (!h || this.auth.role() === 'Student') {
       return false;
     }
-    return (
-      this.auth.can(Permissions.marksEdit) && h.status !== AssignmentStatus.Closed
-    );
+    return this.auth.can(Permissions.marksEdit) && h.status !== AssignmentStatus.Closed;
   });
 
   ngOnInit(): void {
@@ -160,13 +165,21 @@ export class MarkSheet implements OnInit {
   async reload(): Promise<void> {
     this.loading.set(true);
     this.saveMessage.set(null);
+    this.studentMarksPending.set(false);
     try {
       const id = this.assignmentId();
-      const [header, sheet] = await Promise.all([
-        firstValueFrom(this.assignmentApi.getAssignment(id)),
-        firstValueFrom(this.marksApi.getSheet(id)),
-      ]);
+      const header = await firstValueFrom(this.assignmentApi.getAssignment(id));
       this.header.set(header);
+
+      const studentWaiting =
+        this.auth.role() === 'Student' && header.status !== AssignmentStatus.Closed;
+      if (studentWaiting) {
+        this.studentMarksPending.set(true);
+        this.rows.set([]);
+        return;
+      }
+
+      const sheet = await firstValueFrom(this.marksApi.getSheet(id));
       this.rows.set(
         sheet.map((r) => ({
           ...r,

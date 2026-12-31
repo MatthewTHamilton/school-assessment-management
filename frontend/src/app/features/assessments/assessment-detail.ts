@@ -54,9 +54,19 @@ import { PageHeader } from '../../shared/page-header';
                     @if (q.options.length > 0) {
                       <ul>
                         @for (opt of q.options; track opt.id ?? opt.label) {
-                          <li>{{ opt.label }}</li>
+                          <li>
+                            {{ opt.label }}
+                            @if (opt.isCorrect) {
+                              <span class="answer-tag">(correct)</span>
+                            }
+                          </li>
                         }
                       </ul>
+                    }
+                    @if (modelAnswerLabel(q)) {
+                      <p class="model-answer">
+                        <span class="answer-tag">Marking answer:</span> {{ modelAnswerLabel(q) }}
+                      </p>
                     }
                   </li>
                 }
@@ -83,6 +93,14 @@ import { PageHeader } from '../../shared/page-header';
       font-size: 0.875rem;
       color: var(--text-muted);
     }
+    .model-answer {
+      margin: 0.5rem 0 0;
+      font-size: 0.9rem;
+    }
+    .answer-tag {
+      font-weight: 600;
+      color: var(--text-muted);
+    }
   `,
 })
 export class AssessmentDetail implements OnInit {
@@ -94,6 +112,14 @@ export class AssessmentDetail implements OnInit {
   readonly item = signal<AssessmentDetailModel | null>(null);
 
   protected readonly answerTypeLabel = (t: QuestionAnswerType) => QUESTION_ANSWER_TYPE_LABELS[t];
+
+  protected modelAnswerLabel(q: AssessmentDetailModel['sections'][number]['questions'][number]): string | null {
+    if (q.answerType === QuestionAnswerType.MultipleChoice) {
+      return null;
+    }
+    const text = q.modelAnswer?.trim();
+    return text ? text : null;
+  }
 
   ngOnInit(): void {
     void this.reload();

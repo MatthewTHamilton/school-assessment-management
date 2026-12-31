@@ -2,13 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Sams.Api.Exceptions;
 using Sams.Api.Models.Assessments;
 using Sams.Api.Models.Common;
+using Sams.Domain.Authorization;
 using Sams.Domain.Entities;
 using Sams.Domain.Enums;
 using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class AssessmentService(SamsDbContext db)
+public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, ICurrentUser currentUser)
 {
     public async Task<PagedResult<AssessmentSummaryDto>> ListAsync(
         int? subjectId,
@@ -72,7 +73,29 @@ public class AssessmentService(SamsDbContext db)
 
     public async Task<AssessmentDetailDto> GetAsync(Guid id, CancellationToken ct = default)
     {
-        var assessment = await db.Assessments.AsNoTracking()
+        var assessment = await LoadAssessmentWithStructureAsync(id, ct);
+        var structureLocked = await HasCapturedMarksAsync(id, ct);
+        return MapDetail(assessment, structureLocked, includeAnswerKeys: true);
+    }
+
+    public async Task<AssessmentDetailDto> GetForAssignmentParticipantAsync(
+        Guid assignmentId,
+        CancellationToken ct = default)
+    {
+        var assignment = await db.AssessmentAssignments.AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
+            ?? throw new NotFoundException("Assessment assignment not found.");
+
+        await classAccess.RequireAsync(assignment.SchoolClassId, ct: ct);
+
+        var assessment = await LoadAssessmentWithStructureAsync(assignment.AssessmentId, ct);
+        var structureLocked = await HasCapturedMarksAsync(assignment.AssessmentId, ct);
+        var includeAnswerKeys = currentUser.HasPermission(AppPermissions.AssessmentsView);
+        return MapDetail(assessment, structureLocked, includeAnswerKeys);
+    }
+
+    private async Task<Assessment> LoadAssessmentWithStructureAsync(Guid id, CancellationToken ct) =>
+        await db.Assessments.AsNoTracking()
             .Include(a => a.Subject)
             .Include(a => a.Grade)
             .Include(a => a.AssessmentType)
@@ -81,10 +104,6 @@ public class AssessmentService(SamsDbContext db)
             .ThenInclude(q => q.Options.OrderBy(o => o.SortOrder))
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment not found.");
-
-        var structureLocked = await HasCapturedMarksAsync(id, ct);
-        return MapDetail(assessment, structureLocked);
-    }
 
     public async Task<AssessmentDetailDto> CreateAsync(CreateAssessmentRequest request, CancellationToken ct = default)
     {
@@ -211,6 +230,7 @@ public class AssessmentService(SamsDbContext db)
                     MaxMarks = question.MaxMarks,
                     IsRequired = question.IsRequired,
                     SortOrder = question.SortOrder,
+                    ModelAnswer = question.ModelAnswer,
                 };
                 db.AssessmentQuestions.Add(questionCopy);
 
@@ -222,6 +242,7 @@ public class AssessmentService(SamsDbContext db)
                         QuestionId = questionCopy.Id,
                         Label = option.Label,
                         SortOrder = option.SortOrder,
+                        IsCorrect = option.IsCorrect,
                     });
                 }
             }
@@ -240,7 +261,7 @@ public class AssessmentService(SamsDbContext db)
         await db.SaveChangesAsync(ct);
     }
 
-    private static AssessmentDetailDto MapDetail(Assessment a, bool structureLocked) =>
+    private static AssessmentDetailDto MapDetail(Assessment a, bool structureLocked, bool includeAnswerKeys) =>
         new(
             a.Id,
             a.Name,
@@ -271,9 +292,14 @@ public class AssessmentService(SamsDbContext db)
                             q.MaxMarks,
                             q.IsRequired,
                             q.SortOrder,
+                            includeAnswerKeys ? q.ModelAnswer : null,
                             q.Options
                                 .OrderBy(o => o.SortOrder)
-                                .Select(o => new AssessmentQuestionOptionDto(o.Id, o.Label, o.SortOrder))
+                                .Select(o => new AssessmentQuestionOptionDto(
+                                    o.Id,
+                                    o.Label,
+                                    o.SortOrder,
+                                    includeAnswerKeys ? o.IsCorrect : null))
                                 .ToList()))
                         .ToList()))
                 .ToList());
@@ -363,6 +389,7 @@ public class AssessmentService(SamsDbContext db)
                     MaxMarks = questionDto.MaxMarks,
                     IsRequired = questionDto.IsRequired,
                     SortOrder = qi,
+                    ModelAnswer = NormalizeModelAnswer(questionDto.ModelAnswer),
                 });
 
                 if (questionDto.AnswerType != QuestionAnswerType.MultipleChoice)
@@ -384,6 +411,7 @@ public class AssessmentService(SamsDbContext db)
                         QuestionId = questionId,
                         Label = optionDto.Label.Trim(),
                         SortOrder = optionIndex++,
+                        IsCorrect = optionDto.IsCorrect == true,
                     });
                 }
             }
@@ -412,6 +440,9 @@ public class AssessmentService(SamsDbContext db)
             }
         }
     }
+
+    private static string? NormalizeModelAnswer(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private Task<bool> HasCapturedMarksAsync(Guid assessmentId, CancellationToken ct) =>
         db.Marks.AnyAsync(m => m.AssessmentAssignment.AssessmentId == assessmentId, ct);

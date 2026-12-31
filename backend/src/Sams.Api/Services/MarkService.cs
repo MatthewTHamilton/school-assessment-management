@@ -19,6 +19,13 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
 
         await EnsureClassAccessForMarksAsync(assignment.SchoolClassId, ct);
 
+        if (currentUser.Role == UserRole.Student && assignment.Status != AssignmentStatus.Closed)
+        {
+            throw new ApiException(
+                "Marks are available after your teacher has completed this assessment.",
+                statusCode: 403);
+        }
+
         var learners = await ActiveEnrolmentQueries.LearnersInClass(db, assignment.SchoolClassId)
             .OrderBy(l => l.LastName)
             .ThenBy(l => l.FirstName)
@@ -74,18 +81,7 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
         var marksToSave = request.Marks;
         if (currentUser.Role == UserRole.Student)
         {
-            if (!currentUser.HasPermission(AppPermissions.MarksEdit))
-            {
-                throw new ApiException("You do not have permission to submit marks.", statusCode: 403);
-            }
-
-            var learnerId = currentUser.LearnerId
-                ?? throw new ApiException("Student account is not linked to a learner.", statusCode: 403);
-
-            if (marksToSave.Any(m => m.LearnerId != learnerId))
-            {
-                throw new ApiException("Students may only submit their own mark.", statusCode: 403);
-            }
+            throw new ApiException("Students cannot change marks.", statusCode: 403);
         }
 
         foreach (var item in marksToSave)

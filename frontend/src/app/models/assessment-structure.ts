@@ -20,6 +20,8 @@ export interface AssessmentQuestionOption {
   id: string | null;
   label: string;
   sortOrder: number;
+  /** Teacher marking key; omitted for students. */
+  isCorrect?: boolean | null;
 }
 
 export interface AssessmentQuestion {
@@ -29,6 +31,8 @@ export interface AssessmentQuestion {
   maxMarks: number;
   isRequired: boolean;
   sortOrder: number;
+  /** Model answer or marking guidance; teacher-only. */
+  modelAnswer: string | null;
   options: AssessmentQuestionOption[];
 }
 
@@ -54,9 +58,10 @@ export function createEmptyQuestion(): AssessmentQuestion {
     maxMarks: 1,
     isRequired: true,
     sortOrder: 0,
+    modelAnswer: null,
     options: [
-      { id: null, label: '', sortOrder: 0 },
-      { id: null, label: '', sortOrder: 1 },
+      { id: null, label: '', sortOrder: 0, isCorrect: false },
+      { id: null, label: '', sortOrder: 1, isCorrect: false },
     ],
   };
 }
@@ -84,12 +89,14 @@ export function serializeSectionsForApi(sections: AssessmentSection[]) {
       maxMarks: question.maxMarks,
       isRequired: question.isRequired,
       sortOrder: qi,
+      modelAnswer: question.modelAnswer,
       options:
         question.answerType === QuestionAnswerType.MultipleChoice
           ? question.options.map((option, oi) => ({
               id: option.id,
               label: option.label,
               sortOrder: oi,
+              isCorrect: !!option.isCorrect,
             }))
           : [],
     })),

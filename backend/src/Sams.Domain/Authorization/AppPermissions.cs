@@ -57,7 +57,6 @@ public static class AppPermissions
         [
             AssignmentsView,
             MarksView,
-            MarksEdit,
         ],
         _ => [],
     };

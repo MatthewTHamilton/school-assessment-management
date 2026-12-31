@@ -34,7 +34,7 @@ public class StudentAssignmentService(SamsDbContext db, ICurrentUser currentUser
                 a.Status,
                 a.MaxMarksSnapshot,
                 a.DueDate,
-                a.Status != AssignmentStatus.Closed))
+                a.Status == AssignmentStatus.Closed))
             .ToListAsync(ct);
     }
 }
