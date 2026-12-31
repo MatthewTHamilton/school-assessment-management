@@ -37,6 +37,8 @@ export interface AssessmentAssignmentSummary {
   dueDate: string | null;
   status: AssignmentStatus;
   maxMarksSnapshot: number;
+  marksCapturedCount: number;
+  enrolledLearnerCount: number;
 }
 
 export interface AssessmentAssignmentDetail {

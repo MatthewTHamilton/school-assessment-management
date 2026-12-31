@@ -16,6 +16,8 @@ public class AssignmentService(SamsDbContext db, SchoolClassAccess classAccess)
     {
         await classAccess.RequireAsync(classId, ct: ct);
 
+        var enrolledCount = await ActiveEnrolmentQueries.LearnersInClass(db, classId).CountAsync(ct);
+
         return await db.AssessmentAssignments.AsNoTracking()
             .Where(a => a.SchoolClassId == classId)
             .Include(a => a.Assessment)
@@ -27,7 +29,9 @@ public class AssignmentService(SamsDbContext db, SchoolClassAccess classAccess)
                 a.AssessmentDate,
                 a.DueDate,
                 a.Status,
-                a.MaxMarksSnapshot))
+                a.MaxMarksSnapshot,
+                db.Marks.Count(m => m.AssessmentAssignmentId == a.Id && m.Score != null),
+                enrolledCount))
             .ToListAsync(ct);
     }
 

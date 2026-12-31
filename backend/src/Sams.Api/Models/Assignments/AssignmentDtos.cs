@@ -16,7 +16,9 @@ public record AssessmentAssignmentSummaryDto(
     DateOnly AssessmentDate,
     DateOnly? DueDate,
     AssignmentStatus Status,
-    decimal MaxMarksSnapshot);
+    decimal MaxMarksSnapshot,
+    int MarksCapturedCount,
+    int EnrolledLearnerCount);
 
 public record AssessmentAssignmentDetailDto(
     Guid Id,

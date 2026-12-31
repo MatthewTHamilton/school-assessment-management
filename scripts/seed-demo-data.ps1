@@ -131,6 +131,56 @@ foreach ($lid in $g11Learners) {
 Invoke-SamsApi -Method Post -Path "/school-classes/$class10ItB/enrolments" -Body @{ learnerId = $g10Learners[0] } -Headers $h | Out-Null
 Invoke-SamsApi -Method Post -Path "/school-classes/$class10ItB/enrolments" -Body @{ learnerId = $g10Learners[1] } -Headers $h | Out-Null
 
+$assessmentTypes = @(Invoke-SamsApi -Path '/assessment-types' -Headers $h)
+$testType = Get-RefId $assessmentTypes { $_.name -eq 'Test' }
+
+$assessments = @(Invoke-SamsApi -Path '/assessments?pageSize=50' -Headers $h).items
+if (@($assessments).Count -eq 0) {
+    $assessG10It = (Invoke-SamsApi -Method Post -Path '/assessments' -Body @{
+            name             = 'Term 1 theory test'
+            subjectId        = $it
+            gradeId          = $g10
+            assessmentTypeId = $testType
+            maxMarks         = 50
+            description      = 'Placeholder assessment record for mark capture demo.'
+        } -Headers $h).id
+    $assessG11Cat = (Invoke-SamsApi -Method Post -Path '/assessments' -Body @{
+            name             = 'Practical checklist'
+            subjectId        = $cat
+            gradeId          = $g11
+            assessmentTypeId = $testType
+            maxMarks         = 40
+        } -Headers $h).id
+}
+else {
+    $assessG10It = ($assessments | Where-Object { $_.gradeDisplayName -match '10' -and $_.subjectName -match 'IT' } | Select-Object -First 1).id
+    $assessG11Cat = ($assessments | Where-Object { $_.gradeDisplayName -match '11' -and $_.subjectName -match 'CAT' } | Select-Object -First 1).id
+}
+
+$assignDate = (Get-Date).ToString('yyyy-MM-dd')
+if ($assessG10It) {
+    try {
+        Invoke-SamsApi -Method Post -Path '/assessment-assignments' -Body @{
+            assessmentId    = $assessG10It
+            schoolClassIds  = @($class10ItA, $class10ItB)
+            assessmentDate  = $assignDate
+            status          = 'Open'
+        } -Headers $h | Out-Null
+    }
+    catch { Write-Host 'IT assignments may already exist.' }
+}
+if ($assessG11Cat) {
+    try {
+        Invoke-SamsApi -Method Post -Path '/assessment-assignments' -Body @{
+            assessmentId    = $assessG11Cat
+            schoolClassIds  = @($class11Cat)
+            assessmentDate  = $assignDate
+            status          = 'Open'
+        } -Headers $h | Out-Null
+    }
+    catch { Write-Host 'CAT assignment may already exist.' }
+}
+
 if ($users.Count -lt 3) {
     try {
         Invoke-SamsApi -Method Post -Path '/users' -Body @{

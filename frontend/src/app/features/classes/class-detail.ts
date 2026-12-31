@@ -12,6 +12,7 @@ import { LearnerSummary } from '../../models/learner';
 import { AuthService } from '../../core/auth.service';
 import { Permissions } from '../../models/auth';
 import { ConfirmDialogService } from '../../core/confirm-dialog.service';
+import { assignmentStatusLabel } from '../../shared/assignment-status';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -62,7 +63,10 @@ import { PageHeader } from '../../shared/page-header';
       </section>
 
       <section aria-labelledby="assignments-heading">
-        <h2 id="assignments-heading">Assessment assignments</h2>
+        <h2 id="assignments-heading">Marks by assessment</h2>
+        <p class="hint">
+          Open an assignment to view or capture marks for learners in this class.
+        </p>
         @if (!c.isArchived && auth.can(Permissions.assignmentsEdit)) {
           <div class="row">
             <label>
@@ -81,16 +85,52 @@ import { PageHeader } from '../../shared/page-header';
             <button type="button" class="btn primary" (click)="assign()">Assign</button>
           </div>
         }
-        <ul>
-          @for (a of assignments(); track a.id) {
-            <li>
-              <a [routerLink]="['/assignments', a.id, 'marks']">{{ a.assessmentName }}</a>
-              — {{ a.assessmentDate }} (max {{ a.maxMarksSnapshot }})
-            </li>
-          } @empty {
-            <li>No assignments yet.</li>
-          }
-        </ul>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Assessment</th>
+                <th scope="col">Date</th>
+                <th scope="col">Max</th>
+                <th scope="col">Status</th>
+                <th scope="col">Captured</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (a of assignments(); track a.id) {
+                <tr>
+                  <td>{{ a.assessmentName }}</td>
+                  <td>{{ a.assessmentDate }}</td>
+                  <td>{{ a.maxMarksSnapshot }}</td>
+                  <td>{{ assignmentStatusLabel(a.status) }}</td>
+                  <td>
+                    @if (a.enrolledLearnerCount === 0) {
+                      —
+                    } @else {
+                      {{ a.marksCapturedCount }} / {{ a.enrolledLearnerCount }}
+                    }
+                  </td>
+                  <td>
+                    @if (auth.can(Permissions.marksView)) {
+                      <a class="btn" [routerLink]="['/assignments', a.id, 'marks']">
+                        @if (auth.can(Permissions.marksEdit) && a.status !== AssignmentStatus.Closed) {
+                          Capture marks
+                        } @else {
+                          View marks
+                        }
+                      </a>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="6">No assignments yet. Assign an assessment record to start capturing marks.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
       </section>
     } @else {
       <p>Loading…</p>
@@ -112,6 +152,8 @@ export class ClassDetail implements OnInit {
 
   protected readonly auth = inject(AuthService);
   protected readonly Permissions = Permissions;
+  protected readonly AssignmentStatus = AssignmentStatus;
+  protected readonly assignmentStatusLabel = assignmentStatusLabel;
   private readonly classesApi = inject(SchoolClassApi);
   private readonly learnerApi = inject(LearnerApi);
   private readonly assessmentApi = inject(AssessmentApi);
