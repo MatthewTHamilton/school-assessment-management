@@ -17,7 +17,7 @@ import { PageHeader } from '../../shared/page-header';
   template: `
     @if (detail(); as c) {
       <app-page-header [title]="c.name" [subtitle]="c.gradeDisplayName + ' · ' + c.subjectName + ' · ' + c.academicYear" />
-      <div class="actions">
+      <div class="actions actions--page">
         @if (!c.isArchived) {
           <a class="btn" [routerLink]="['/classes', c.id, 'edit']">Edit</a>
           <button type="button" class="btn danger" (click)="archive()">Archive</button>
@@ -28,7 +28,7 @@ import { PageHeader } from '../../shared/page-header';
       <section aria-labelledby="learners-heading">
         <h2 id="learners-heading">Learners</h2>
         @if (!c.isArchived) {
-          <div class="enrol row">
+          <div class="row">
             <label>
               Enrol learner
               <select [(ngModel)]="selectedLearnerId">
@@ -58,7 +58,7 @@ import { PageHeader } from '../../shared/page-header';
       <section aria-labelledby="assignments-heading">
         <h2 id="assignments-heading">Assessment assignments</h2>
         @if (!c.isArchived) {
-          <div class="assign row">
+          <div class="row">
             <label>
               Assessment
               <select [(ngModel)]="assignAssessmentId">
@@ -91,25 +91,6 @@ import { PageHeader } from '../../shared/page-header';
     }
   `,
   styles: `
-    .actions {
-      display: flex;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-      flex-wrap: wrap;
-    }
-    section {
-      margin-bottom: 2rem;
-    }
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      align-items: end;
-      margin-bottom: 1rem;
-    }
-    .learner-list {
-      padding-left: 1.25rem;
-    }
     .link {
       margin-left: 0.75rem;
       background: none;

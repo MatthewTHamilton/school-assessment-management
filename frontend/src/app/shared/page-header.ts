@@ -12,7 +12,7 @@ import { Component, input } from '@angular/core';
   `,
   styles: `
     .page-header {
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.75rem;
     }
     h1 {
       margin: 0;

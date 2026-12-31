@@ -11,14 +11,24 @@ import { PageHeader } from '../../shared/page-header';
   template: `
     <app-page-header [title]="id() ? 'Edit learner' : 'New learner'" />
     <form class="form" (ngSubmit)="save()">
-      <label>First name <input [(ngModel)]="firstName" name="firstName" required /></label>
-      <label>Last name <input [(ngModel)]="lastName" name="lastName" required /></label>
-      <label>Student number (optional) <input [(ngModel)]="studentNumber" name="studentNumber" /></label>
-      <button class="btn primary" type="submit">Save</button>
-      <a routerLink="/learners">Cancel</a>
+      <label>
+        First name
+        <input [(ngModel)]="firstName" name="firstName" required />
+      </label>
+      <label>
+        Last name
+        <input [(ngModel)]="lastName" name="lastName" required />
+      </label>
+      <label>
+        Student number (optional)
+        <input [(ngModel)]="studentNumber" name="studentNumber" />
+      </label>
+      <div class="actions">
+        <button class="btn primary" type="submit">Save</button>
+        <a routerLink="/learners">Cancel</a>
+      </div>
     </form>
   `,
-  styles: `.form { display: grid; gap: 1rem; max-width: 24rem; }`,
 })
 export class LearnerForm implements OnInit {
   readonly id = input<string>();

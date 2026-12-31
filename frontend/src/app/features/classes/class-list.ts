@@ -62,21 +62,6 @@ import { PageHeader } from '../../shared/page-header';
       </div>
     }
   `,
-  styles: `
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 1rem;
-      align-items: end;
-      margin-bottom: 1.25rem;
-    }
-    label {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      font-size: 0.875rem;
-    }
-  `,
   host: { class: 'block' },
 })
 export class ClassList implements OnInit {

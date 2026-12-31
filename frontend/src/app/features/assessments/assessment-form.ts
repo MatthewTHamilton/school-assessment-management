@@ -1,6 +1,6 @@
 import { Component, inject, input, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AssessmentApi } from '../../data-access/assessment-api';
 import { ReferenceApi } from '../../data-access/reference-api';
@@ -9,7 +9,7 @@ import { PageHeader } from '../../shared/page-header';
 
 @Component({
   selector: 'app-assessment-form',
-  imports: [FormsModule, PageHeader],
+  imports: [FormsModule, RouterLink, PageHeader],
   template: `
     <app-page-header [title]="id() ? 'Edit assessment' : 'New assessment'" />
     <form class="form" (ngSubmit)="save()">
@@ -40,10 +40,12 @@ import { PageHeader } from '../../shared/page-header';
       </label>
       <label>Max marks <input type="number" min="1" step="0.5" [(ngModel)]="maxMarks" name="maxMarks" required /></label>
       <label>Description <textarea [(ngModel)]="description" name="description" rows="3"></textarea></label>
-      <button class="btn primary" type="submit">Save</button>
+      <div class="actions">
+        <button class="btn primary" type="submit">Save</button>
+        <a class="btn" routerLink="/assessments">Cancel</a>
+      </div>
     </form>
   `,
-  styles: `.form { display: grid; gap: 1rem; max-width: 28rem; }`,
 })
 export class AssessmentForm implements OnInit {
   readonly id = input<string>();

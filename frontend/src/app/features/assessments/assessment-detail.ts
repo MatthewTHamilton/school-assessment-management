@@ -16,8 +16,8 @@ import { PageHeader } from '../../shared/page-header';
         <p>{{ a.description }}</p>
       }
       <p class="mono">ID: {{ a.id }}</p>
-      <div class="actions">
-        <a [routerLink]="['/assessments', a.id, 'edit']">Edit</a>
+      <div class="actions actions--page">
+        <a class="btn" [routerLink]="['/assessments', a.id, 'edit']">Edit</a>
         <button type="button" class="btn" (click)="duplicate()">Duplicate</button>
         @if (!a.isArchived) {
           <button type="button" class="btn danger" (click)="archive()">Archive</button>

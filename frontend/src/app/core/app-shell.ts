@@ -117,7 +117,7 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
       color: var(--accent-strong);
     }
     .content {
-      padding: 1.5rem clamp(1rem, 3vw, 2.5rem);
+      padding: 2rem clamp(1.25rem, 3vw, 2.75rem) 2.5rem;
       max-width: 1100px;
     }
     .theme-panel {
@@ -135,7 +135,7 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
     }
     .mode-toggle {
       width: 100%;
-      margin-bottom: 0.75rem;
+      margin-bottom: 1rem;
     }
     .palettes {
       border: none;
@@ -150,7 +150,7 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
     .swatches {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 0.35rem;
+      gap: 0.5rem;
     }
     .swatch {
       display: flex;

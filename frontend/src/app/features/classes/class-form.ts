@@ -48,23 +48,6 @@ import { PageHeader } from '../../shared/page-header';
       </div>
     </form>
   `,
-  styles: `
-    .form {
-      display: grid;
-      gap: 1rem;
-      max-width: 28rem;
-    }
-    label {
-      display: flex;
-      flex-direction: column;
-      gap: 0.35rem;
-    }
-    .actions {
-      display: flex;
-      gap: 1rem;
-      align-items: center;
-    }
-  `,
 })
 export class ClassForm implements OnInit {
   readonly id = input<string>();

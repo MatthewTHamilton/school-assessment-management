@@ -12,8 +12,8 @@ import { PageHeader } from '../../shared/page-header';
     @if (learner(); as l) {
       <app-page-header [title]="l.lastName + ', ' + l.firstName" />
       <p>Student number: {{ l.studentNumber ?? '—' }}</p>
-      <div class="actions">
-        <a [routerLink]="['/learners', l.id, 'edit']">Edit</a>
+      <div class="actions actions--page">
+        <a class="btn" [routerLink]="['/learners', l.id, 'edit']">Edit</a>
         @if (!l.isArchived) {
           <button type="button" class="btn danger" (click)="archive()">Archive</button>
         }
