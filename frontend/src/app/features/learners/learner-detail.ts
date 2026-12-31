@@ -1,0 +1,38 @@
+import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { LearnerApi } from '../../data-access/learner-api';
+import { LearnerDetail as LearnerDetailModel } from '../../models/learner';
+import { PageHeader } from '../../shared/page-header';
+
+@Component({
+  selector: 'app-learner-detail',
+  imports: [RouterLink, PageHeader],
+  template: `
+    @if (learner(); as l) {
+      <app-page-header [title]="l.lastName + ', ' + l.firstName" />
+      <p>Student number: {{ l.studentNumber ?? '—' }}</p>
+      <div class="actions">
+        <a [routerLink]="['/learners', l.id, 'edit']">Edit</a>
+        @if (!l.isArchived) {
+          <button type="button" class="btn danger" (click)="archive()">Archive</button>
+        }
+      </div>
+    }
+  `,
+})
+export class LearnerDetail implements OnInit {
+  readonly id = input.required<string>();
+  private readonly api = inject(LearnerApi);
+  readonly learner = signal<LearnerDetailModel | null>(null);
+
+  ngOnInit(): void {
+    void firstValueFrom(this.api.get(this.id())).then((l) => this.learner.set(l));
+  }
+
+  async archive(): Promise<void> {
+    await firstValueFrom(this.api.archive(this.id()));
+    const updated = await firstValueFrom(this.api.get(this.id()));
+    this.learner.set(updated);
+  }
+}

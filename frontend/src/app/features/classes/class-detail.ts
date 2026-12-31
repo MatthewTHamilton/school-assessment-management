@@ -1,0 +1,198 @@
+import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { AssessmentApi } from '../../data-access/assessment-api';
+import { LearnerApi } from '../../data-access/learner-api';
+import { SchoolClassApi } from '../../data-access/school-class-api';
+import { AssessmentAssignmentSummary, AssessmentSummary, AssignmentStatus } from '../../models/assessment';
+import { ClassLearner } from '../../models/enrolment';
+import { SchoolClassDetail } from '../../models/school-class';
+import { LearnerSummary } from '../../models/learner';
+import { PageHeader } from '../../shared/page-header';
+
+@Component({
+  selector: 'app-class-detail',
+  imports: [RouterLink, FormsModule, PageHeader],
+  template: `
+    @if (detail(); as c) {
+      <app-page-header [title]="c.name" [subtitle]="c.gradeDisplayName + ' · ' + c.subjectName + ' · ' + c.academicYear" />
+      <div class="actions">
+        @if (!c.isArchived) {
+          <a class="btn" [routerLink]="['/classes', c.id, 'edit']">Edit</a>
+          <button type="button" class="btn danger" (click)="archive()">Archive</button>
+        }
+        <a routerLink="/classes">Back to list</a>
+      </div>
+
+      <section aria-labelledby="learners-heading">
+        <h2 id="learners-heading">Learners</h2>
+        @if (!c.isArchived) {
+          <div class="enrol row">
+            <label>
+              Enrol learner
+              <select [(ngModel)]="selectedLearnerId">
+                <option value="">Select…</option>
+                @for (l of availableLearners(); track l.id) {
+                  <option [value]="l.id">{{ l.lastName }}, {{ l.firstName }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="btn primary" (click)="enrol()" [disabled]="!selectedLearnerId">Add</button>
+          </div>
+        }
+        <ul class="learner-list">
+          @for (l of learners(); track l.learnerId) {
+            <li>
+              {{ l.lastName }}, {{ l.firstName }}
+              @if (!c.isArchived) {
+                <button type="button" class="link" (click)="remove(l.learnerId)">Remove</button>
+              }
+            </li>
+          } @empty {
+            <li>No learners enrolled.</li>
+          }
+        </ul>
+      </section>
+
+      <section aria-labelledby="assignments-heading">
+        <h2 id="assignments-heading">Assessment assignments</h2>
+        @if (!c.isArchived) {
+          <div class="assign row">
+            <label>
+              Assessment
+              <select [(ngModel)]="assignAssessmentId">
+                <option value="">Select…</option>
+                @for (a of compatibleAssessments(); track a.id) {
+                  <option [value]="a.id">{{ a.name }} (max {{ a.maxMarks }})</option>
+                }
+              </select>
+            </label>
+            <label>
+              Date
+              <input type="date" [(ngModel)]="assignDate" />
+            </label>
+            <button type="button" class="btn primary" (click)="assign()">Assign</button>
+          </div>
+        }
+        <ul>
+          @for (a of assignments(); track a.id) {
+            <li>
+              <a [routerLink]="['/assignments', a.id, 'marks']">{{ a.assessmentName }}</a>
+              — {{ a.assessmentDate }} (max {{ a.maxMarksSnapshot }})
+            </li>
+          } @empty {
+            <li>No assignments yet.</li>
+          }
+        </ul>
+      </section>
+    } @else {
+      <p>Loading…</p>
+    }
+  `,
+  styles: `
+    .actions {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    section {
+      margin-bottom: 2rem;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      align-items: end;
+      margin-bottom: 1rem;
+    }
+    .learner-list {
+      padding-left: 1.25rem;
+    }
+    .link {
+      margin-left: 0.75rem;
+      background: none;
+      border: none;
+      color: var(--link);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+  `,
+})
+export class ClassDetail implements OnInit {
+  readonly id = input.required<string>();
+
+  private readonly classesApi = inject(SchoolClassApi);
+  private readonly learnerApi = inject(LearnerApi);
+  private readonly assessmentApi = inject(AssessmentApi);
+
+  readonly detail = signal<SchoolClassDetail | null>(null);
+  readonly learners = signal<ClassLearner[]>([]);
+  readonly assignments = signal<AssessmentAssignmentSummary[]>([]);
+  readonly availableLearners = signal<LearnerSummary[]>([]);
+  readonly compatibleAssessments = signal<AssessmentSummary[]>([]);
+
+  selectedLearnerId = '';
+  assignAssessmentId = '';
+  assignDate = new Date().toISOString().slice(0, 10);
+
+  ngOnInit(): void {
+    void this.reload();
+  }
+
+  async reload(): Promise<void> {
+    const classId = this.id();
+    const [detail, learners, assignments, allLearners] = await Promise.all([
+      firstValueFrom(this.classesApi.get(classId)),
+      firstValueFrom(this.classesApi.listLearners(classId)),
+      firstValueFrom(this.classesApi.listAssignments(classId)),
+      firstValueFrom(this.learnerApi.list(undefined, false, 1, 100)),
+    ]);
+    this.detail.set(detail);
+    const assessments = await firstValueFrom(
+      this.assessmentApi.list({
+        subjectId: detail.subjectId,
+        gradeId: detail.gradeId,
+        page: 1,
+        pageSize: 100,
+      }),
+    );
+    this.compatibleAssessments.set(assessments.items.filter((a) => !a.isArchived));
+    this.learners.set(learners);
+    this.assignments.set(assignments);
+    const enrolled = new Set(learners.map((l) => l.learnerId));
+    this.availableLearners.set(allLearners.items.filter((l) => !enrolled.has(l.id)));
+  }
+
+  async archive(): Promise<void> {
+    await firstValueFrom(this.classesApi.archive(this.id()));
+    await this.reload();
+  }
+
+  async enrol(): Promise<void> {
+    if (!this.selectedLearnerId) return;
+    await firstValueFrom(this.classesApi.enrol(this.id(), this.selectedLearnerId));
+    this.selectedLearnerId = '';
+    await this.reload();
+  }
+
+  async remove(learnerId: string): Promise<void> {
+    await firstValueFrom(this.classesApi.removeEnrolment(this.id(), learnerId));
+    await this.reload();
+  }
+
+  async assign(): Promise<void> {
+    if (!this.assignAssessmentId.trim()) return;
+    await firstValueFrom(
+      this.assessmentApi.assign({
+        assessmentId: this.assignAssessmentId.trim(),
+        schoolClassIds: [this.id()],
+        assessmentDate: this.assignDate,
+        status: AssignmentStatus.Open,
+      }),
+    );
+    this.assignAssessmentId = '';
+    await this.reload();
+  }
+}

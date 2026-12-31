@@ -1,0 +1,52 @@
+import { Component, inject, input, OnInit, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { AssessmentApi } from '../../data-access/assessment-api';
+import { AssessmentDetail as AssessmentDetailModel } from '../../models/assessment';
+import { PageHeader } from '../../shared/page-header';
+
+@Component({
+  selector: 'app-assessment-detail',
+  imports: [RouterLink, PageHeader],
+  template: `
+    @if (item(); as a) {
+      <app-page-header [title]="a.name" />
+      <p>{{ a.gradeDisplayName }} · {{ a.subjectName }} · {{ a.assessmentTypeName }} · Max {{ a.maxMarks }}</p>
+      @if (a.description) {
+        <p>{{ a.description }}</p>
+      }
+      <p class="mono">ID: {{ a.id }}</p>
+      <div class="actions">
+        <a [routerLink]="['/assessments', a.id, 'edit']">Edit</a>
+        <button type="button" class="btn" (click)="duplicate()">Duplicate</button>
+        @if (!a.isArchived) {
+          <button type="button" class="btn danger" (click)="archive()">Archive</button>
+        }
+      </div>
+    }
+  `,
+  styles: ``,
+})
+export class AssessmentDetail implements OnInit {
+  readonly id = input.required<string>();
+  private readonly api = inject(AssessmentApi);
+  readonly item = signal<AssessmentDetailModel | null>(null);
+
+  ngOnInit(): void {
+    void this.reload();
+  }
+
+  async reload(): Promise<void> {
+    this.item.set(await firstValueFrom(this.api.get(this.id())));
+  }
+
+  async duplicate(): Promise<void> {
+    const copy = await firstValueFrom(this.api.duplicate(this.id()));
+    this.item.set(copy);
+  }
+
+  async archive(): Promise<void> {
+    await firstValueFrom(this.api.archive(this.id()));
+    await this.reload();
+  }
+}
