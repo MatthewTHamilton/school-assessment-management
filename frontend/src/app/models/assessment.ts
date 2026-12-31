@@ -1,3 +1,5 @@
+import { AssessmentSection } from './assessment-structure';
+
 export interface AssessmentSummary {
   id: string;
   name: string;
@@ -21,6 +23,8 @@ export interface AssessmentDetail {
   description: string | null;
   isArchived: boolean;
   sourceAssessmentId: string | null;
+  structureLocked: boolean;
+  sections: AssessmentSection[];
 }
 
 export enum AssignmentStatus {

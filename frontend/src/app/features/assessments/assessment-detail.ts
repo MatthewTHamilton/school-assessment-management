@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AssessmentApi } from '../../data-access/assessment-api';
 import { AssessmentDetail as AssessmentDetailModel } from '../../models/assessment';
+import { QUESTION_ANSWER_TYPE_LABELS, QuestionAnswerType } from '../../models/assessment-structure';
 import { AuthService } from '../../core/auth.service';
 import { Permissions } from '../../models/auth';
 import { ConfirmDialogService } from '../../core/confirm-dialog.service';
@@ -18,7 +19,6 @@ import { PageHeader } from '../../shared/page-header';
       @if (a.description) {
         <p>{{ a.description }}</p>
       }
-      <p class="mono">ID: {{ a.id }}</p>
       <div class="actions actions--page">
         @if (auth.can(Permissions.assessmentsEdit)) {
           <a class="btn" [routerLink]="['/assessments', a.id, 'edit']">Edit</a>
@@ -27,10 +27,63 @@ import { PageHeader } from '../../shared/page-header';
             <button type="button" class="btn danger" (click)="archive()">Archive</button>
           }
         }
+        <a class="btn" routerLink="/assessments">Back to list</a>
       </div>
+
+      <section aria-labelledby="structure-heading">
+        <h2 id="structure-heading">Structure</h2>
+        @if (a.sections.length === 0) {
+          <p class="hint">No sections defined yet.</p>
+        } @else {
+          @for (section of a.sections; track section.id ?? section.title) {
+            <article class="section-preview">
+              <h3>{{ section.title }}</h3>
+              @if (section.instructions) {
+                <p class="hint">{{ section.instructions }}</p>
+              }
+              <ol>
+                @for (q of section.questions; track q.id ?? q.prompt) {
+                  <li>
+                    <p>{{ q.prompt }}</p>
+                    <p class="meta">
+                      {{ answerTypeLabel(q.answerType) }} · {{ q.maxMarks }} marks
+                      @if (!q.isRequired) {
+                        · Optional
+                      }
+                    </p>
+                    @if (q.options.length > 0) {
+                      <ul>
+                        @for (opt of q.options; track opt.id ?? opt.label) {
+                          <li>{{ opt.label }}</li>
+                        }
+                      </ul>
+                    }
+                  </li>
+                }
+              </ol>
+            </article>
+          }
+        }
+      </section>
     }
   `,
-  styles: ``,
+  styles: `
+    .section-preview {
+      margin-bottom: 1.5rem;
+      padding: 1rem 1.15rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-surface);
+    }
+    .section-preview h3 {
+      margin: 0 0 0.5rem;
+    }
+    .meta {
+      margin: 0.25rem 0 0;
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+  `,
 })
 export class AssessmentDetail implements OnInit {
   protected readonly auth = inject(AuthService);
@@ -39,6 +92,8 @@ export class AssessmentDetail implements OnInit {
   private readonly api = inject(AssessmentApi);
   private readonly confirmDialog = inject(ConfirmDialogService);
   readonly item = signal<AssessmentDetailModel | null>(null);
+
+  protected readonly answerTypeLabel = (t: QuestionAnswerType) => QUESTION_ANSWER_TYPE_LABELS[t];
 
   ngOnInit(): void {
     void this.reload();

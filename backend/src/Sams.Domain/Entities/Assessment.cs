@@ -16,4 +16,5 @@ public class Assessment
     public Guid? SourceAssessmentId { get; set; }
 
     public ICollection<AssessmentAssignment> Assignments { get; set; } = [];
+    public ICollection<AssessmentSection> Sections { get; set; } = [];
 }

@@ -17,6 +17,9 @@ public class SamsDbContext(DbContextOptions<SamsDbContext> options)
     public DbSet<SchoolClass> SchoolClasses => Set<SchoolClass>();
     public DbSet<ClassEnrolment> ClassEnrolments => Set<ClassEnrolment>();
     public DbSet<Assessment> Assessments => Set<Assessment>();
+    public DbSet<AssessmentSection> AssessmentSections => Set<AssessmentSection>();
+    public DbSet<AssessmentQuestion> AssessmentQuestions => Set<AssessmentQuestion>();
+    public DbSet<AssessmentQuestionOption> AssessmentQuestionOptions => Set<AssessmentQuestionOption>();
     public DbSet<AssessmentAssignment> AssessmentAssignments => Set<AssessmentAssignment>();
     public DbSet<Mark> Marks => Set<Mark>();
 

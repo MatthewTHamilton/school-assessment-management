@@ -21,20 +21,24 @@ public record AssessmentDetailDto(
     decimal MaxMarks,
     string? Description,
     bool IsArchived,
-    Guid? SourceAssessmentId);
+    Guid? SourceAssessmentId,
+    bool StructureLocked,
+    IReadOnlyList<AssessmentSectionDto> Sections);
 
 public record CreateAssessmentRequest(
     string Name,
     int SubjectId,
     int GradeId,
     int AssessmentTypeId,
-    decimal MaxMarks,
-    string? Description);
+    decimal? MaxMarks,
+    string? Description,
+    IReadOnlyList<AssessmentSectionDto>? Sections);
 
 public record UpdateAssessmentRequest(
     string Name,
     int SubjectId,
     int GradeId,
     int AssessmentTypeId,
-    decimal MaxMarks,
-    string? Description);
+    decimal? MaxMarks,
+    string? Description,
+    IReadOnlyList<AssessmentSectionDto>? Sections);

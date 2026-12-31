@@ -7,7 +7,32 @@ import {
   AssessmentSummary,
   AssignmentStatus,
 } from '../models/assessment';
+import { QuestionAnswerType } from '../models/assessment-structure';
 import { PagedResult } from '../models/school-class';
+
+export type AssessmentWriteBody = {
+  name: string;
+  subjectId: number;
+  gradeId: number;
+  assessmentTypeId: number;
+  maxMarks?: number | null;
+  description?: string | null;
+  sections?: {
+    id: string | null;
+    title: string;
+    instructions: string | null;
+    sortOrder: number;
+    questions: {
+      id: string | null;
+      prompt: string;
+      answerType: QuestionAnswerType;
+      maxMarks: number;
+      isRequired: boolean;
+      sortOrder: number;
+      options: { id: string | null; label: string; sortOrder: number }[];
+    }[];
+  }[];
+};
 
 @Injectable({ providedIn: 'root' })
 export class AssessmentApi {
@@ -40,28 +65,11 @@ export class AssessmentApi {
     return this.http.get<AssessmentDetail>(`${this.base}/assessments/${id}`);
   }
 
-  create(body: {
-    name: string;
-    subjectId: number;
-    gradeId: number;
-    assessmentTypeId: number;
-    maxMarks: number;
-    description?: string | null;
-  }) {
+  create(body: AssessmentWriteBody) {
     return this.http.post<AssessmentDetail>(`${this.base}/assessments`, body);
   }
 
-  update(
-    id: string,
-    body: {
-      name: string;
-      subjectId: number;
-      gradeId: number;
-      assessmentTypeId: number;
-      maxMarks: number;
-      description?: string | null;
-    },
-  ) {
+  update(id: string, body: AssessmentWriteBody) {
     return this.http.put<AssessmentDetail>(`${this.base}/assessments/${id}`, body);
   }
 

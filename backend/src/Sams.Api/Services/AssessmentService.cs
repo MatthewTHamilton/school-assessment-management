@@ -3,6 +3,7 @@ using Sams.Api.Exceptions;
 using Sams.Api.Models.Assessments;
 using Sams.Api.Models.Common;
 using Sams.Domain.Entities;
+using Sams.Domain.Enums;
 using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
@@ -75,16 +76,26 @@ public class AssessmentService(SamsDbContext db)
             .Include(a => a.Subject)
             .Include(a => a.Grade)
             .Include(a => a.AssessmentType)
+            .Include(a => a.Sections.OrderBy(s => s.SortOrder))
+            .ThenInclude(s => s.Questions.OrderBy(q => q.SortOrder))
+            .ThenInclude(q => q.Options.OrderBy(o => o.SortOrder))
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment not found.");
 
-        return MapDetail(assessment);
+        var structureLocked = await HasCapturedMarksAsync(id, ct);
+        return MapDetail(assessment, structureLocked);
     }
 
     public async Task<AssessmentDetailDto> CreateAsync(CreateAssessmentRequest request, CancellationToken ct = default)
     {
-        ValidateMaxMarks(request.MaxMarks);
         await ValidateForeignKeysAsync(request.SubjectId, request.GradeId, request.AssessmentTypeId, ct);
+
+        var maxMarks = ResolveMaxMarks(request.MaxMarks, request.Sections);
+        ValidateMaxMarks(maxMarks);
+        if (request.Sections is { Count: > 0 })
+        {
+            ValidateStructure(request.Sections);
+        }
 
         var entity = new Assessment
         {
@@ -93,39 +104,71 @@ public class AssessmentService(SamsDbContext db)
             SubjectId = request.SubjectId,
             GradeId = request.GradeId,
             AssessmentTypeId = request.AssessmentTypeId,
-            MaxMarks = request.MaxMarks,
+            MaxMarks = maxMarks,
             Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim(),
         };
 
         db.Assessments.Add(entity);
+
+        if (request.Sections is { Count: > 0 })
+        {
+            ApplyStructure(entity, request.Sections);
+        }
+
         await db.SaveChangesAsync(ct);
         return await GetAsync(entity.Id, ct);
     }
 
     public async Task<AssessmentDetailDto> UpdateAsync(Guid id, UpdateAssessmentRequest request, CancellationToken ct = default)
     {
-        ValidateMaxMarks(request.MaxMarks);
         await ValidateForeignKeysAsync(request.SubjectId, request.GradeId, request.AssessmentTypeId, ct);
 
-        var entity = await db.Assessments.FirstOrDefaultAsync(a => a.Id == id, ct)
+        var entity = await db.Assessments
+            .Include(a => a.Sections)
+            .ThenInclude(s => s.Questions)
+            .ThenInclude(q => q.Options)
+            .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment not found.");
 
-        var hasMarks = await db.Marks.AnyAsync(
-            m => m.AssessmentAssignment.AssessmentId == id,
-            ct);
+        var hasMarks = await HasCapturedMarksAsync(id, ct);
 
-        if (hasMarks && (entity.MaxMarks != request.MaxMarks || entity.GradeId != request.GradeId || entity.SubjectId != request.SubjectId))
+        var maxMarks = ResolveMaxMarks(request.MaxMarks, request.Sections);
+        ValidateMaxMarks(maxMarks);
+
+        if (hasMarks)
         {
-            throw new ApiException(
-                "Cannot change grade, subject, or max marks after marks have been captured.");
-        }
+            if (request.Sections is not null
+                || entity.GradeId != request.GradeId
+                || entity.SubjectId != request.SubjectId
+                || entity.AssessmentTypeId != request.AssessmentTypeId
+                || entity.MaxMarks != maxMarks)
+            {
+                throw new ApiException(
+                    "Only the name and description can be changed after marks have been captured.");
+            }
 
-        entity.Name = request.Name.Trim();
-        entity.SubjectId = request.SubjectId;
-        entity.GradeId = request.GradeId;
-        entity.AssessmentTypeId = request.AssessmentTypeId;
-        entity.MaxMarks = request.MaxMarks;
-        entity.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+            entity.Name = request.Name.Trim();
+            entity.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+        }
+        else
+        {
+            entity.Name = request.Name.Trim();
+            entity.SubjectId = request.SubjectId;
+            entity.GradeId = request.GradeId;
+            entity.AssessmentTypeId = request.AssessmentTypeId;
+            entity.MaxMarks = maxMarks;
+            entity.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+
+            if (request.Sections is not null)
+            {
+                ValidateStructure(request.Sections);
+                ClearStructure(entity);
+                if (request.Sections.Count > 0)
+                {
+                    ApplyStructure(entity, request.Sections);
+                }
+            }
+        }
 
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
@@ -133,7 +176,11 @@ public class AssessmentService(SamsDbContext db)
 
     public async Task<AssessmentDetailDto> DuplicateAsync(Guid id, CancellationToken ct = default)
     {
-        var source = await db.Assessments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct)
+        var source = await db.Assessments.AsNoTracking()
+            .Include(a => a.Sections.OrderBy(s => s.SortOrder))
+            .ThenInclude(s => s.Questions.OrderBy(q => q.SortOrder))
+            .ThenInclude(q => q.Options.OrderBy(o => o.SortOrder))
+            .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment not found.");
 
         var copy = new Assessment
@@ -149,6 +196,46 @@ public class AssessmentService(SamsDbContext db)
         };
 
         db.Assessments.Add(copy);
+
+        foreach (var section in source.Sections.OrderBy(s => s.SortOrder))
+        {
+            var sectionCopy = new AssessmentSection
+            {
+                Id = Guid.NewGuid(),
+                AssessmentId = copy.Id,
+                Title = section.Title,
+                Instructions = section.Instructions,
+                SortOrder = section.SortOrder,
+            };
+            db.AssessmentSections.Add(sectionCopy);
+
+            foreach (var question in section.Questions.OrderBy(q => q.SortOrder))
+            {
+                var questionCopy = new AssessmentQuestion
+                {
+                    Id = Guid.NewGuid(),
+                    SectionId = sectionCopy.Id,
+                    Prompt = question.Prompt,
+                    AnswerType = question.AnswerType,
+                    MaxMarks = question.MaxMarks,
+                    IsRequired = question.IsRequired,
+                    SortOrder = question.SortOrder,
+                };
+                db.AssessmentQuestions.Add(questionCopy);
+
+                foreach (var option in question.Options.OrderBy(o => o.SortOrder))
+                {
+                    db.AssessmentQuestionOptions.Add(new AssessmentQuestionOption
+                    {
+                        Id = Guid.NewGuid(),
+                        QuestionId = questionCopy.Id,
+                        Label = option.Label,
+                        SortOrder = option.SortOrder,
+                    });
+                }
+            }
+        }
+
         await db.SaveChangesAsync(ct);
         return await GetAsync(copy.Id, ct);
     }
@@ -162,7 +249,7 @@ public class AssessmentService(SamsDbContext db)
         await db.SaveChangesAsync(ct);
     }
 
-    private static AssessmentDetailDto MapDetail(Assessment a) =>
+    private static AssessmentDetailDto MapDetail(Assessment a, bool structureLocked) =>
         new(
             a.Id,
             a.Name,
@@ -175,7 +262,155 @@ public class AssessmentService(SamsDbContext db)
             a.MaxMarks,
             a.Description,
             a.IsArchived,
-            a.SourceAssessmentId);
+            a.SourceAssessmentId,
+            structureLocked,
+            a.Sections
+                .OrderBy(s => s.SortOrder)
+                .Select(s => new AssessmentSectionDto(
+                    s.Id,
+                    s.Title,
+                    s.Instructions,
+                    s.SortOrder,
+                    s.Questions
+                        .OrderBy(q => q.SortOrder)
+                        .Select(q => new AssessmentQuestionDto(
+                            q.Id,
+                            q.Prompt,
+                            q.AnswerType,
+                            q.MaxMarks,
+                            q.IsRequired,
+                            q.SortOrder,
+                            q.Options
+                                .OrderBy(o => o.SortOrder)
+                                .Select(o => new AssessmentQuestionOptionDto(o.Id, o.Label, o.SortOrder))
+                                .ToList()))
+                        .ToList()))
+                .ToList());
+
+    private static decimal ResolveMaxMarks(decimal? requestedMax, IReadOnlyList<AssessmentSectionDto>? sections)
+    {
+        if (sections is { Count: > 0 })
+        {
+            var fromQuestions = sections
+                .SelectMany(s => s.Questions)
+                .Sum(q => q.MaxMarks);
+            if (fromQuestions > 0)
+            {
+                return fromQuestions;
+            }
+        }
+
+        return requestedMax ?? 1;
+    }
+
+    private static void ValidateStructure(IReadOnlyList<AssessmentSectionDto> sections)
+    {
+        for (var si = 0; si < sections.Count; si++)
+        {
+            var section = sections[si];
+            if (string.IsNullOrWhiteSpace(section.Title))
+            {
+                throw new ApiException($"Section {si + 1} requires a title.");
+            }
+
+            for (var qi = 0; qi < section.Questions.Count; qi++)
+            {
+                var question = section.Questions[qi];
+                if (string.IsNullOrWhiteSpace(question.Prompt))
+                {
+                    throw new ApiException($"Section \"{section.Title.Trim()}\" question {qi + 1} requires a prompt.");
+                }
+
+                if (question.MaxMarks <= 0)
+                {
+                    throw new ApiException($"Question \"{question.Prompt.Trim()}\" must have max marks greater than zero.");
+                }
+
+                if (question.AnswerType == QuestionAnswerType.MultipleChoice)
+                {
+                    var labels = question.Options
+                        .Select(o => o.Label?.Trim())
+                        .Where(l => !string.IsNullOrWhiteSpace(l))
+                        .ToList();
+                    if (labels.Count < 2)
+                    {
+                        throw new ApiException(
+                            $"Multiple-choice question \"{question.Prompt.Trim()}\" needs at least two options.");
+                    }
+                }
+            }
+        }
+    }
+
+    private static void ApplyStructure(Assessment assessment, IReadOnlyList<AssessmentSectionDto> sections)
+    {
+        for (var si = 0; si < sections.Count; si++)
+        {
+            var sectionDto = sections[si];
+            var section = new AssessmentSection
+            {
+                Id = Guid.NewGuid(),
+                AssessmentId = assessment.Id,
+                Title = sectionDto.Title.Trim(),
+                Instructions = string.IsNullOrWhiteSpace(sectionDto.Instructions)
+                    ? null
+                    : sectionDto.Instructions.Trim(),
+                SortOrder = si,
+            };
+            assessment.Sections.Add(section);
+
+            for (var qi = 0; qi < sectionDto.Questions.Count; qi++)
+            {
+                var questionDto = sectionDto.Questions[qi];
+                var question = new AssessmentQuestion
+                {
+                    Id = Guid.NewGuid(),
+                    SectionId = section.Id,
+                    Prompt = questionDto.Prompt.Trim(),
+                    AnswerType = questionDto.AnswerType,
+                    MaxMarks = questionDto.MaxMarks,
+                    IsRequired = questionDto.IsRequired,
+                    SortOrder = qi,
+                };
+                section.Questions.Add(question);
+
+                if (questionDto.AnswerType == QuestionAnswerType.MultipleChoice)
+                {
+                    var optionIndex = 0;
+                    foreach (var optionDto in questionDto.Options)
+                    {
+                        if (string.IsNullOrWhiteSpace(optionDto.Label))
+                        {
+                            continue;
+                        }
+
+                        question.Options.Add(new AssessmentQuestionOption
+                        {
+                            Id = Guid.NewGuid(),
+                            QuestionId = question.Id,
+                            Label = optionDto.Label.Trim(),
+                            SortOrder = optionIndex++,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    private void ClearStructure(Assessment assessment)
+    {
+        var sections = assessment.Sections.ToList();
+        if (sections.Count == 0)
+        {
+            return;
+        }
+
+        db.AssessmentSections.RemoveRange(sections);
+        assessment.Sections.Clear();
+    }
+
+    private Task<bool> HasCapturedMarksAsync(Guid assessmentId, CancellationToken ct) =>
+        db.Marks.AnyAsync(m => m.AssessmentAssignment.AssessmentId == assessmentId, ct);
 
     private static void ValidateMaxMarks(decimal maxMarks)
     {
