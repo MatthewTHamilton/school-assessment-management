@@ -13,7 +13,7 @@ public class EnrolmentService(SamsDbContext db, SchoolClassAccess classAccess)
         await classAccess.RequireAsync(classId, ct: ct);
 
         return await db.ClassEnrolments.AsNoTracking()
-            .Where(e => e.SchoolClassId == classId && e.RemovedAtUtc == null)
+            .Where(e => e.SchoolClassId == classId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
             .Include(e => e.Learner)
             .OrderBy(e => e.Learner.LastName)
             .ThenBy(e => e.Learner.FirstName)

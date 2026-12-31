@@ -11,6 +11,7 @@ import { SchoolClassDetail } from '../../models/school-class';
 import { LearnerSummary } from '../../models/learner';
 import { AuthService } from '../../core/auth.service';
 import { Permissions } from '../../models/auth';
+import { ConfirmDialogService } from '../../core/confirm-dialog.service';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -114,6 +115,7 @@ export class ClassDetail implements OnInit {
   private readonly classesApi = inject(SchoolClassApi);
   private readonly learnerApi = inject(LearnerApi);
   private readonly assessmentApi = inject(AssessmentApi);
+  private readonly confirmDialog = inject(ConfirmDialogService);
 
   readonly detail = signal<SchoolClassDetail | null>(null);
   readonly learners = signal<ClassLearner[]>([]);
@@ -162,6 +164,19 @@ export class ClassDetail implements OnInit {
   }
 
   async archive(): Promise<void> {
+    const c = this.detail();
+    if (!c) {
+      return;
+    }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive class',
+      message: `Archive ${c.name}? It will be hidden from normal lists and this cannot be undone.`,
+      confirmLabel: 'Archive',
+      danger: true,
+    });
+    if (!ok) {
+      return;
+    }
     await firstValueFrom(this.classesApi.archive(this.id()));
     await this.reload();
   }

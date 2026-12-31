@@ -5,6 +5,7 @@ import { AssessmentApi } from '../../data-access/assessment-api';
 import { AssessmentDetail as AssessmentDetailModel } from '../../models/assessment';
 import { AuthService } from '../../core/auth.service';
 import { Permissions } from '../../models/auth';
+import { ConfirmDialogService } from '../../core/confirm-dialog.service';
 import { PageHeader } from '../../shared/page-header';
 
 @Component({
@@ -36,6 +37,7 @@ export class AssessmentDetail implements OnInit {
   protected readonly Permissions = Permissions;
   readonly id = input.required<string>();
   private readonly api = inject(AssessmentApi);
+  private readonly confirmDialog = inject(ConfirmDialogService);
   readonly item = signal<AssessmentDetailModel | null>(null);
 
   ngOnInit(): void {
@@ -52,6 +54,19 @@ export class AssessmentDetail implements OnInit {
   }
 
   async archive(): Promise<void> {
+    const a = this.item();
+    if (!a) {
+      return;
+    }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive assessment',
+      message: `Archive ${a.name}? It will be hidden from normal lists and this cannot be undone.`,
+      confirmLabel: 'Archive',
+      danger: true,
+    });
+    if (!ok) {
+      return;
+    }
     await firstValueFrom(this.api.archive(this.id()));
     await this.reload();
   }

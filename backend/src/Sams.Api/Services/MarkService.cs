@@ -20,7 +20,7 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
         await EnsureClassAccessForMarksAsync(assignment.SchoolClassId, ct);
 
         var learners = await db.ClassEnrolments.AsNoTracking()
-            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null)
+            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
             .Include(e => e.Learner)
             .OrderBy(e => e.Learner.LastName)
             .ThenBy(e => e.Learner.FirstName)
@@ -69,7 +69,7 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
         }
 
         var enrolledIds = await db.ClassEnrolments
-            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null)
+            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null && !e.Learner.IsArchived)
             .Select(e => e.LearnerId)
             .ToListAsync(ct);
 
@@ -144,7 +144,10 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClass
 
             var enrolled = await db.ClassEnrolments.AsNoTracking()
                 .AnyAsync(
-                    e => e.SchoolClassId == classId && e.LearnerId == learnerId && e.RemovedAtUtc == null,
+                    e => e.SchoolClassId == classId
+                        && e.LearnerId == learnerId
+                        && e.RemovedAtUtc == null
+                        && !e.Learner.IsArchived,
                     ct);
 
             if (!enrolled)

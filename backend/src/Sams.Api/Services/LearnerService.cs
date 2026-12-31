@@ -96,6 +96,16 @@ public class LearnerService(SamsDbContext db)
         var entity = await db.Learners.FirstOrDefaultAsync(l => l.Id == id, ct)
             ?? throw new NotFoundException("Learner not found.");
 
+        var now = DateTime.UtcNow;
+        var activeEnrolments = await db.ClassEnrolments
+            .Where(e => e.LearnerId == id && e.RemovedAtUtc == null)
+            .ToListAsync(ct);
+
+        foreach (var enrolment in activeEnrolments)
+        {
+            enrolment.RemovedAtUtc = now;
+        }
+
         entity.IsArchived = true;
         await db.SaveChangesAsync(ct);
     }

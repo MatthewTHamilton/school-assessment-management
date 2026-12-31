@@ -2,12 +2,13 @@ import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Permissions } from '../models/auth';
 import { AlertBanner } from '../shared/alert-banner';
+import { ConfirmDialog } from '../shared/confirm-dialog';
 import { AuthService } from './auth.service';
 import { PALETTE_OPTIONS, ThemeService } from './theme.service';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AlertBanner],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AlertBanner, ConfirmDialog],
   template: `
     <div class="skip-link">
       <a href="#main">Skip to main content</a>
@@ -78,6 +79,7 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
         <router-outlet />
       </main>
     </div>
+    <app-confirm-dialog />
   `,
   styles: `
     :host {
