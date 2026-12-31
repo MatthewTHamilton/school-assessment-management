@@ -1,0 +1,106 @@
+using Microsoft.EntityFrameworkCore;
+using Sams.Api.Exceptions;
+using Sams.Api.Models.Marks;
+using Sams.Domain.Entities;
+using Sams.Domain.Enums;
+using Sams.Infrastructure.Persistence;
+
+namespace Sams.Api.Services;
+
+public class MarkService(SamsDbContext db)
+{
+    public async Task<IReadOnlyList<MarkRowDto>> GetMarkSheetAsync(Guid assignmentId, CancellationToken ct = default)
+    {
+        var assignment = await db.AssessmentAssignments.AsNoTracking()
+            .Include(a => a.SchoolClass)
+            .FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
+            ?? throw new NotFoundException("Assessment assignment not found.");
+
+        var learners = await db.ClassEnrolments.AsNoTracking()
+            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null)
+            .Include(e => e.Learner)
+            .OrderBy(e => e.Learner.LastName)
+            .ThenBy(e => e.Learner.FirstName)
+            .Select(e => e.Learner)
+            .ToListAsync(ct);
+
+        var marks = await db.Marks.AsNoTracking()
+            .Where(m => m.AssessmentAssignmentId == assignmentId)
+            .ToDictionaryAsync(m => m.LearnerId, ct);
+
+        return learners.Select(l =>
+        {
+            marks.TryGetValue(l.Id, out var mark);
+            var score = mark?.Score;
+            return new MarkRowDto(
+                l.Id,
+                l.FirstName,
+                l.LastName,
+                score,
+                score is null ? null : Math.Round(score.Value / assignment.MaxMarksSnapshot * 100, 2),
+                score is null);
+        }).ToList();
+    }
+
+    public async Task SaveMarksAsync(Guid assignmentId, SaveMarksRequest request, CancellationToken ct = default)
+    {
+        var assignment = await db.AssessmentAssignments
+            .Include(a => a.SchoolClass)
+            .FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
+            ?? throw new NotFoundException("Assessment assignment not found.");
+
+        if (assignment.Status == AssignmentStatus.Closed)
+        {
+            throw new ApiException("Marks cannot be changed on a closed assignment.");
+        }
+
+        var enrolledIds = await db.ClassEnrolments
+            .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null)
+            .Select(e => e.LearnerId)
+            .ToListAsync(ct);
+
+        var enrolledSet = enrolledIds.ToHashSet();
+
+        foreach (var item in request.Marks)
+        {
+            if (!enrolledSet.Contains(item.LearnerId))
+            {
+                throw new ApiException($"Learner {item.LearnerId} is not actively enrolled in this class.");
+            }
+
+            if (!Mark.IsScoreValid(item.Score, assignment.MaxMarksSnapshot))
+            {
+                throw new ApiException(
+                    $"Mark for learner {item.LearnerId} must be between 0 and {assignment.MaxMarksSnapshot}.");
+            }
+        }
+
+        var existing = await db.Marks
+            .Where(m => m.AssessmentAssignmentId == assignmentId)
+            .ToDictionaryAsync(m => m.LearnerId, ct);
+
+        var now = DateTime.UtcNow;
+
+        foreach (var item in request.Marks)
+        {
+            if (existing.TryGetValue(item.LearnerId, out var mark))
+            {
+                mark.Score = item.Score;
+                mark.UpdatedAtUtc = now;
+            }
+            else
+            {
+                db.Marks.Add(new Mark
+                {
+                    Id = Guid.NewGuid(),
+                    AssessmentAssignmentId = assignmentId,
+                    LearnerId = item.LearnerId,
+                    Score = item.Score,
+                    UpdatedAtUtc = now,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+}
