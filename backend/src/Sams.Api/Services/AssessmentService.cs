@@ -112,7 +112,7 @@ public class AssessmentService(SamsDbContext db)
 
         if (request.Sections is { Count: > 0 })
         {
-            ApplyStructure(entity, request.Sections);
+            AddStructureGraph(entity.Id, request.Sections);
         }
 
         await db.SaveChangesAsync(ct);
@@ -123,11 +123,7 @@ public class AssessmentService(SamsDbContext db)
     {
         await ValidateForeignKeysAsync(request.SubjectId, request.GradeId, request.AssessmentTypeId, ct);
 
-        var entity = await db.Assessments
-            .Include(a => a.Sections)
-            .ThenInclude(s => s.Questions)
-            .ThenInclude(q => q.Options)
-            .FirstOrDefaultAsync(a => a.Id == id, ct)
+        var entity = await db.Assessments.FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment not found.");
 
         var hasMarks = await HasCapturedMarksAsync(id, ct);
@@ -161,12 +157,7 @@ public class AssessmentService(SamsDbContext db)
 
             if (request.Sections is not null)
             {
-                ValidateStructure(request.Sections);
-                ClearStructure(entity);
-                if (request.Sections.Count > 0)
-                {
-                    ApplyStructure(entity, request.Sections);
-                }
+                await ReplaceStructureAsync(id, request.Sections, ct);
             }
         }
 
@@ -342,71 +333,84 @@ public class AssessmentService(SamsDbContext db)
         }
     }
 
-    private static void ApplyStructure(Assessment assessment, IReadOnlyList<AssessmentSectionDto> sections)
+    private void AddStructureGraph(Guid assessmentId, IReadOnlyList<AssessmentSectionDto> sections)
     {
         for (var si = 0; si < sections.Count; si++)
         {
             var sectionDto = sections[si];
-            var section = new AssessmentSection
+            var sectionId = Guid.NewGuid();
+            db.AssessmentSections.Add(new AssessmentSection
             {
-                Id = Guid.NewGuid(),
-                AssessmentId = assessment.Id,
+                Id = sectionId,
+                AssessmentId = assessmentId,
                 Title = sectionDto.Title.Trim(),
                 Instructions = string.IsNullOrWhiteSpace(sectionDto.Instructions)
                     ? null
                     : sectionDto.Instructions.Trim(),
                 SortOrder = si,
-            };
-            assessment.Sections.Add(section);
+            });
 
             for (var qi = 0; qi < sectionDto.Questions.Count; qi++)
             {
                 var questionDto = sectionDto.Questions[qi];
-                var question = new AssessmentQuestion
+                var questionId = Guid.NewGuid();
+                db.AssessmentQuestions.Add(new AssessmentQuestion
                 {
-                    Id = Guid.NewGuid(),
-                    SectionId = section.Id,
+                    Id = questionId,
+                    SectionId = sectionId,
                     Prompt = questionDto.Prompt.Trim(),
                     AnswerType = questionDto.AnswerType,
                     MaxMarks = questionDto.MaxMarks,
                     IsRequired = questionDto.IsRequired,
                     SortOrder = qi,
-                };
-                section.Questions.Add(question);
+                });
 
-                if (questionDto.AnswerType == QuestionAnswerType.MultipleChoice)
+                if (questionDto.AnswerType != QuestionAnswerType.MultipleChoice)
                 {
-                    var optionIndex = 0;
-                    foreach (var optionDto in questionDto.Options)
-                    {
-                        if (string.IsNullOrWhiteSpace(optionDto.Label))
-                        {
-                            continue;
-                        }
+                    continue;
+                }
 
-                        question.Options.Add(new AssessmentQuestionOption
-                        {
-                            Id = Guid.NewGuid(),
-                            QuestionId = question.Id,
-                            Label = optionDto.Label.Trim(),
-                            SortOrder = optionIndex++,
-                        });
+                var optionIndex = 0;
+                foreach (var optionDto in questionDto.Options)
+                {
+                    if (string.IsNullOrWhiteSpace(optionDto.Label))
+                    {
+                        continue;
                     }
+
+                    db.AssessmentQuestionOptions.Add(new AssessmentQuestionOption
+                    {
+                        Id = Guid.NewGuid(),
+                        QuestionId = questionId,
+                        Label = optionDto.Label.Trim(),
+                        SortOrder = optionIndex++,
+                    });
                 }
             }
         }
     }
 
-    private void ClearStructure(Assessment assessment)
+    private async Task ReplaceStructureAsync(Guid assessmentId, IReadOnlyList<AssessmentSectionDto> sections, CancellationToken ct)
     {
-        var sections = assessment.Sections.ToList();
-        if (sections.Count == 0)
-        {
-            return;
-        }
+        ValidateStructure(sections);
+        await db.AssessmentSections.Where(s => s.AssessmentId == assessmentId).ExecuteDeleteAsync(ct);
+        DetachTrackedStructure();
 
-        db.AssessmentSections.RemoveRange(sections);
-        assessment.Sections.Clear();
+        if (sections.Count > 0)
+        {
+            AddStructureGraph(assessmentId, sections);
+        }
+    }
+
+    private void DetachTrackedStructure()
+    {
+        foreach (var entry in db.ChangeTracker.Entries().ToList())
+        {
+            if (entry.Entity is AssessmentSection or AssessmentQuestion or AssessmentQuestionOption)
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
     }
 
     private Task<bool> HasCapturedMarksAsync(Guid assessmentId, CancellationToken ct) =>
