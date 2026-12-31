@@ -4,6 +4,8 @@ export interface SchoolClassSummary {
   academicYear: number;
   gradeDisplayName: string;
   subjectName: string;
+  teacherId: string | null;
+  teacherName: string | null;
   isArchived: boolean;
 }
 
@@ -16,6 +18,8 @@ export interface SchoolClassDetail {
   gradeDisplayName: string;
   subjectId: number;
   subjectName: string;
+  teacherId: string | null;
+  teacherName: string | null;
   isArchived: boolean;
 }
 
@@ -29,4 +33,5 @@ export interface CreateSchoolClassRequest {
   academicYearId: number;
   gradeId: number;
   subjectId: number;
+  teacherId: string | null;
 }

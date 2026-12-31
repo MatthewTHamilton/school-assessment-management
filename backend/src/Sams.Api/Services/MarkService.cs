@@ -8,7 +8,7 @@ using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class MarkService(SamsDbContext db, ICurrentUser currentUser)
+public class MarkService(SamsDbContext db, ICurrentUser currentUser, SchoolClassAccess classAccess)
 {
     public async Task<IReadOnlyList<MarkRowDto>> GetMarkSheetAsync(Guid assignmentId, CancellationToken ct = default)
     {
@@ -16,6 +16,8 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser)
             .Include(a => a.SchoolClass)
             .FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
             ?? throw new NotFoundException("Assessment assignment not found.");
+
+        await EnsureClassAccessForMarksAsync(assignment.SchoolClassId, ct);
 
         var learners = await db.ClassEnrolments.AsNoTracking()
             .Where(e => e.SchoolClassId == assignment.SchoolClassId && e.RemovedAtUtc == null)
@@ -58,6 +60,8 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser)
             .Include(a => a.SchoolClass)
             .FirstOrDefaultAsync(a => a.Id == assignmentId, ct)
             ?? throw new NotFoundException("Assessment assignment not found.");
+
+        await EnsureClassAccessForMarksAsync(assignment.SchoolClassId, ct);
 
         if (assignment.Status == AssignmentStatus.Closed)
         {
@@ -129,5 +133,28 @@ public class MarkService(SamsDbContext db, ICurrentUser currentUser)
         }
 
         await db.SaveChangesAsync(ct);
+    }
+
+    private async Task EnsureClassAccessForMarksAsync(Guid classId, CancellationToken ct)
+    {
+        if (currentUser.Role == UserRole.Student)
+        {
+            var learnerId = currentUser.LearnerId
+                ?? throw new ApiException("Student account is not linked to a learner.", statusCode: 403);
+
+            var enrolled = await db.ClassEnrolments.AsNoTracking()
+                .AnyAsync(
+                    e => e.SchoolClassId == classId && e.LearnerId == learnerId && e.RemovedAtUtc == null,
+                    ct);
+
+            if (!enrolled)
+            {
+                throw new NotFoundException("Assessment assignment not found.");
+            }
+
+            return;
+        }
+
+        await classAccess.RequireAsync(classId, ct: ct);
     }
 }

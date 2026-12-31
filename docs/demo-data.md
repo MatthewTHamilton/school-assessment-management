@@ -20,6 +20,12 @@ Skips if learners/classes already exist. Reset SQLite with a fresh `sams-dev.db`
 | Teacher | `teacher@sams.local`     | `Teacher123!` |
 | Student | `nandi.student@sams.local` | `Student123!` |
 
+## Teacher assignment
+
+Each class has an assigned **teacher** (`teacher@sams.local` for demo classes). Teachers only see and manage classes assigned to them; admins see all classes and pick the teacher when creating or editing a class.
+
+Existing classes with no teacher assigned are admin-only until an admin sets a teacher on the class edit form.
+
 ## Sample classes
 
 - **Grade 10 IT A** (2026) — five Grade 10 learners

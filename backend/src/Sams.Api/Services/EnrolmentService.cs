@@ -6,14 +6,11 @@ using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class EnrolmentService(SamsDbContext db)
+public class EnrolmentService(SamsDbContext db, SchoolClassAccess classAccess)
 {
     public async Task<IReadOnlyList<ClassLearnerDto>> ListClassLearnersAsync(Guid classId, CancellationToken ct = default)
     {
-        if (!await db.SchoolClasses.AnyAsync(c => c.Id == classId, ct))
-        {
-            throw new NotFoundException("School class not found.");
-        }
+        await classAccess.RequireAsync(classId, ct: ct);
 
         return await db.ClassEnrolments.AsNoTracking()
             .Where(e => e.SchoolClassId == classId && e.RemovedAtUtc == null)
@@ -30,8 +27,7 @@ public class EnrolmentService(SamsDbContext db)
 
     public async Task EnrolAsync(Guid classId, EnrolLearnerRequest request, CancellationToken ct = default)
     {
-        var schoolClass = await db.SchoolClasses.FirstOrDefaultAsync(c => c.Id == classId, ct)
-            ?? throw new NotFoundException("School class not found.");
+        var schoolClass = await classAccess.RequireAsync(classId, track: true, ct);
 
         var learner = await db.Learners.FirstOrDefaultAsync(l => l.Id == request.LearnerId, ct)
             ?? throw new NotFoundException("Learner not found.");
@@ -70,6 +66,8 @@ public class EnrolmentService(SamsDbContext db)
 
     public async Task RemoveAsync(Guid classId, Guid learnerId, CancellationToken ct = default)
     {
+        await classAccess.RequireAsync(classId, track: true, ct);
+
         var enrolment = await db.ClassEnrolments
             .FirstOrDefaultAsync(e => e.SchoolClassId == classId && e.LearnerId == learnerId, ct)
             ?? throw new NotFoundException("Enrolment not found.");

@@ -44,6 +44,9 @@ import { PageHeader } from '../../shared/page-header';
               <th scope="col">Year</th>
               <th scope="col">Grade</th>
               <th scope="col">Subject</th>
+              @if (auth.role() === 'Admin') {
+                <th scope="col">Teacher</th>
+              }
               <th scope="col">Status</th>
             </tr>
           </thead>
@@ -54,11 +57,14 @@ import { PageHeader } from '../../shared/page-header';
                 <td>{{ c.academicYear }}</td>
                 <td>{{ c.gradeDisplayName }}</td>
                 <td>{{ c.subjectName }}</td>
+                @if (auth.role() === 'Admin') {
+                  <td>{{ c.teacherName ?? '—' }}</td>
+                }
                 <td>{{ c.isArchived ? 'Archived' : 'Active' }}</td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="5">No classes yet.</td>
+                <td [attr.colspan]="auth.role() === 'Admin' ? 6 : 5">No classes yet.</td>
               </tr>
             }
           </tbody>

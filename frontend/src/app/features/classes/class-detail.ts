@@ -18,7 +18,10 @@ import { PageHeader } from '../../shared/page-header';
   imports: [RouterLink, FormsModule, PageHeader],
   template: `
     @if (detail(); as c) {
-      <app-page-header [title]="c.name" [subtitle]="c.gradeDisplayName + ' · ' + c.subjectName + ' · ' + c.academicYear" />
+      <app-page-header
+        [title]="c.name"
+        [subtitle]="classSubtitle(c)"
+      />
       <div class="actions actions--page">
         @if (!c.isArchived && auth.can(Permissions.classesEdit)) {
           <a class="btn" [routerLink]="['/classes', c.id, 'edit']">Edit</a>
@@ -124,6 +127,14 @@ export class ClassDetail implements OnInit {
 
   ngOnInit(): void {
     void this.reload();
+  }
+
+  classSubtitle(c: SchoolClassDetail): string {
+    const parts = [c.gradeDisplayName, c.subjectName, String(c.academicYear)];
+    if (this.auth.role() === 'Admin' && c.teacherName) {
+      parts.push(c.teacherName);
+    }
+    return parts.join(' · ');
   }
 
   async reload(): Promise<void> {

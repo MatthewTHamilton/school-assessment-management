@@ -7,7 +7,7 @@ using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class SchoolClassService(SamsDbContext db)
+public class SchoolClassService(SamsDbContext db, SchoolClassAccess classAccess)
 {
     public async Task<PagedResult<SchoolClassSummaryDto>> ListAsync(
         int? academicYearId,
@@ -16,7 +16,7 @@ public class SchoolClassService(SamsDbContext db)
         int pageSize,
         CancellationToken ct = default)
     {
-        var query = db.SchoolClasses.AsNoTracking()
+        var query = classAccess.Query()
             .Include(c => c.AcademicYear)
             .Include(c => c.Grade)
             .Include(c => c.Subject)
@@ -43,6 +43,10 @@ public class SchoolClassService(SamsDbContext db)
                 c.AcademicYear.Year,
                 c.Grade.DisplayName,
                 c.Subject.Name,
+                c.TeacherId,
+                c.TeacherId == null
+                    ? null
+                    : db.Users.Where(u => u.Id == c.TeacherId).Select(u => u.DisplayName).FirstOrDefault(),
                 c.IsArchived))
             .ToListAsync(ct);
 
@@ -51,7 +55,7 @@ public class SchoolClassService(SamsDbContext db)
 
     public async Task<SchoolClassDetailDto> GetAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await db.SchoolClasses.AsNoTracking()
+        var entity = await classAccess.Query()
             .Include(c => c.AcademicYear)
             .Include(c => c.Grade)
             .Include(c => c.Subject)
@@ -62,12 +66,13 @@ public class SchoolClassService(SamsDbContext db)
             throw new NotFoundException("School class not found.");
         }
 
-        return MapDetail(entity);
+        return await MapDetailAsync(entity, ct);
     }
 
     public async Task<SchoolClassDetailDto> CreateAsync(CreateSchoolClassRequest request, CancellationToken ct = default)
     {
         await ValidateForeignKeysAsync(request.AcademicYearId, request.GradeId, request.SubjectId, ct);
+        var teacherId = await classAccess.ResolveTeacherIdForCreateAsync(request.TeacherId, ct);
 
         var entity = new SchoolClass
         {
@@ -76,6 +81,7 @@ public class SchoolClassService(SamsDbContext db)
             AcademicYearId = request.AcademicYearId,
             GradeId = request.GradeId,
             SubjectId = request.SubjectId,
+            TeacherId = teacherId,
         };
 
         db.SchoolClasses.Add(entity);
@@ -86,8 +92,7 @@ public class SchoolClassService(SamsDbContext db)
 
     public async Task<SchoolClassDetailDto> UpdateAsync(Guid id, UpdateSchoolClassRequest request, CancellationToken ct = default)
     {
-        var entity = await db.SchoolClasses.FirstOrDefaultAsync(c => c.Id == id, ct)
-            ?? throw new NotFoundException("School class not found.");
+        var entity = await classAccess.RequireAsync(id, track: true, ct);
 
         await ValidateForeignKeysAsync(request.AcademicYearId, request.GradeId, request.SubjectId, ct);
 
@@ -95,6 +100,7 @@ public class SchoolClassService(SamsDbContext db)
         entity.AcademicYearId = request.AcademicYearId;
         entity.GradeId = request.GradeId;
         entity.SubjectId = request.SubjectId;
+        entity.TeacherId = await classAccess.ResolveTeacherIdForUpdateAsync(request.TeacherId, ct);
 
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
@@ -102,15 +108,23 @@ public class SchoolClassService(SamsDbContext db)
 
     public async Task ArchiveAsync(Guid id, CancellationToken ct = default)
     {
-        var entity = await db.SchoolClasses.FirstOrDefaultAsync(c => c.Id == id, ct)
-            ?? throw new NotFoundException("School class not found.");
-
+        var entity = await classAccess.RequireAsync(id, track: true, ct);
         entity.IsArchived = true;
         await db.SaveChangesAsync(ct);
     }
 
-    private static SchoolClassDetailDto MapDetail(SchoolClass entity) =>
-        new(
+    private async Task<SchoolClassDetailDto> MapDetailAsync(SchoolClass entity, CancellationToken ct)
+    {
+        string? teacherName = null;
+        if (entity.TeacherId is Guid tid)
+        {
+            teacherName = await db.Users.AsNoTracking()
+                .Where(u => u.Id == tid)
+                .Select(u => u.DisplayName)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return new SchoolClassDetailDto(
             entity.Id,
             entity.Name,
             entity.AcademicYearId,
@@ -119,7 +133,10 @@ public class SchoolClassService(SamsDbContext db)
             entity.Grade.DisplayName,
             entity.SubjectId,
             entity.Subject.Name,
+            entity.TeacherId,
+            teacherName,
             entity.IsArchived);
+    }
 
     private async Task ValidateForeignKeysAsync(int academicYearId, int gradeId, int subjectId, CancellationToken ct)
     {

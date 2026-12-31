@@ -77,11 +77,31 @@ $learnerIds = @(
     'STU-G11-001', 'STU-G11-002', 'STU-G11-003', 'STU-G12-001', 'STU-G12-002'
 ) | ForEach-Object { $byNum[$_] }
 
+$users = Invoke-SamsApi -Path '/users' -Headers $h
+if ($users.Count -lt 2) {
+    try {
+        Invoke-SamsApi -Method Post -Path '/users' -Body @{
+            email       = 'teacher@sams.local'
+            password    = 'Teacher123!'
+            displayName = 'Demo Teacher'
+            role        = 'Teacher'
+            learnerId   = $null
+        } -Headers $h | Out-Null
+    }
+    catch { Write-Host 'Teacher account may already exist.' }
+    $users = Invoke-SamsApi -Path '/users' -Headers $h
+}
+$teacherId = ($users | Where-Object { $_.role -eq 'Teacher' } | Select-Object -First 1).id
+if (-not $teacherId) {
+    throw 'No teacher account found. Create teacher@sams.local first.'
+}
+
 $class10ItA = (Invoke-SamsApi -Method Post -Path '/school-classes' -Body @{
         name           = 'Grade 10 IT A'
         academicYearId = $year2026
         gradeId        = $g10
         subjectId      = $it
+        teacherId      = $teacherId
     } -Headers $h).id
 
 $class11Cat = (Invoke-SamsApi -Method Post -Path '/school-classes' -Body @{
@@ -89,6 +109,7 @@ $class11Cat = (Invoke-SamsApi -Method Post -Path '/school-classes' -Body @{
         academicYearId = $year2026
         gradeId        = $g11
         subjectId      = $cat
+        teacherId      = $teacherId
     } -Headers $h).id
 
 $class10ItB = (Invoke-SamsApi -Method Post -Path '/school-classes' -Body @{
@@ -96,6 +117,7 @@ $class10ItB = (Invoke-SamsApi -Method Post -Path '/school-classes' -Body @{
         academicYearId = $year2027
         gradeId        = $g10
         subjectId      = $it
+        teacherId      = $teacherId
     } -Headers $h).id
 
 $g10Learners = $learnerIds[0..4]
@@ -109,17 +131,7 @@ foreach ($lid in $g11Learners) {
 Invoke-SamsApi -Method Post -Path "/school-classes/$class10ItB/enrolments" -Body @{ learnerId = $g10Learners[0] } -Headers $h | Out-Null
 Invoke-SamsApi -Method Post -Path "/school-classes/$class10ItB/enrolments" -Body @{ learnerId = $g10Learners[1] } -Headers $h | Out-Null
 
-$users = Invoke-SamsApi -Path '/users' -Headers $h
-if ($users.Count -lt 2) {
-    try {
-        Invoke-SamsApi -Method Post -Path '/users' -Body @{
-            email       = 'teacher@sams.local'
-            password    = 'Teacher123!'
-            displayName = 'Demo Teacher'
-            role        = 'Teacher'
-            learnerId   = $null
-        } -Headers $h | Out-Null
-    } catch { Write-Host 'Teacher account may already exist.' }
+if ($users.Count -lt 3) {
     try {
         Invoke-SamsApi -Method Post -Path '/users' -Body @{
             email       = 'nandi.student@sams.local'
@@ -128,7 +140,8 @@ if ($users.Count -lt 2) {
             role        = 'Student'
             learnerId   = $learnerIds[0]
         } -Headers $h | Out-Null
-    } catch { Write-Host 'Student account may already exist.' }
+    }
+    catch { Write-Host 'Student account may already exist.' }
 }
 
 Write-Host 'Demo data ready.'

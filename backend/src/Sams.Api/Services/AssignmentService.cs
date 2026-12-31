@@ -8,16 +8,13 @@ using Sams.Infrastructure.Persistence;
 
 namespace Sams.Api.Services;
 
-public class AssignmentService(SamsDbContext db)
+public class AssignmentService(SamsDbContext db, SchoolClassAccess classAccess)
 {
     public async Task<IReadOnlyList<AssessmentAssignmentSummaryDto>> ListForClassAsync(
         Guid classId,
         CancellationToken ct = default)
     {
-        if (!await db.SchoolClasses.AnyAsync(c => c.Id == classId, ct))
-        {
-            throw new NotFoundException("School class not found.");
-        }
+        await classAccess.RequireAsync(classId, ct: ct);
 
         return await db.AssessmentAssignments.AsNoTracking()
             .Where(a => a.SchoolClassId == classId)
@@ -41,6 +38,8 @@ public class AssignmentService(SamsDbContext db)
             .Include(a => a.SchoolClass)
             .FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment assignment not found.");
+
+        await classAccess.RequireAsync(assignment.SchoolClassId, ct: ct);
 
         return new AssessmentAssignmentDetailDto(
             assignment.Id,
@@ -72,7 +71,7 @@ public class AssignmentService(SamsDbContext db)
             throw new ApiException("Cannot assign an archived assessment.");
         }
 
-        var classes = await db.SchoolClasses
+        var classes = await classAccess.Query()
             .Where(c => request.SchoolClassIds.Contains(c.Id) && !c.IsArchived)
             .ToListAsync(ct);
 
@@ -146,6 +145,8 @@ public class AssignmentService(SamsDbContext db)
     {
         var assignment = await db.AssessmentAssignments.FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment assignment not found.");
+
+        await classAccess.RequireAsync(assignment.SchoolClassId, track: true, ct);
 
         if (assignment.Status == AssignmentStatus.Closed)
         {
