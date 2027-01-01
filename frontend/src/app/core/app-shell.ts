@@ -75,14 +75,15 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
         </section>
       </nav>
       <main id="main" class="content">
-        <app-alert-banner />
         <router-outlet />
       </main>
     </div>
+    <app-alert-banner />
     <app-confirm-dialog />
   `,
   styles: `
     :host {
+      --sams-sidebar-width: 260px;
       display: block;
       min-height: 100vh;
     }
@@ -225,6 +226,9 @@ import { PALETTE_OPTIONS, ThemeService } from './theme.service';
       background: #d97706;
     }
     @media (max-width: 768px) {
+      :host {
+        --sams-sidebar-width: 0px;
+      }
       .layout {
         grid-template-columns: 1fr;
       }
