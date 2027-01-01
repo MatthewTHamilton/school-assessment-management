@@ -99,6 +99,7 @@ builder.Services.AddScoped<EnrolmentService>();
 builder.Services.AddScoped<AssessmentService>();
 builder.Services.AddScoped<AssignmentService>();
 builder.Services.AddScoped<MarkService>();
+builder.Services.AddScoped<SubmissionService>();
 
 builder.Services.AddCors(options =>
 {
@@ -147,6 +148,7 @@ if (!app.Environment.IsEnvironment("Testing"))
         await db.Database.EnsureCreatedAsync();
         await SqliteAssessmentStructureBootstrap.EnsureAsync(db);
         await SqliteQuestionAnswerKeyBootstrap.EnsureAsync(db);
+        await SqliteSubmissionBootstrap.EnsureAsync(db);
     }
     else
     {

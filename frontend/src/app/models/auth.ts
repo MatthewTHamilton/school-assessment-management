@@ -11,6 +11,7 @@ export const Permissions = {
   assignmentsEdit: 'assignments.edit',
   marksView: 'marks.view',
   marksEdit: 'marks.edit',
+  submissionsEdit: 'submissions.edit',
   usersView: 'users.view',
   usersEdit: 'users.edit',
   usersDelete: 'users.delete',

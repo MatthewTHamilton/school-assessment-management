@@ -93,7 +93,7 @@ export const routes: Routes = [
       },
       {
         path: 'assignments/:assignmentId/assessment',
-        canActivate: [permissionGuard(Permissions.marksView)],
+        canActivate: [permissionGuard(Permissions.assignmentsView)],
         loadComponent: () =>
           import('./features/students/assignment-assessment').then((m) => m.AssignmentAssessment),
       },

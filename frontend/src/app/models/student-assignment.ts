@@ -1,3 +1,5 @@
+import type { SubmissionStatus } from './student-submission';
+
 export type AssignmentStatus = 'Draft' | 'Open' | 'Closed';
 
 export interface StudentAssignmentListItem {
@@ -8,4 +10,6 @@ export interface StudentAssignmentListItem {
   maxMarksSnapshot: number;
   dueDate: string | null;
   canViewMarks: boolean;
+  canAnswer: boolean;
+  submissionStatus: SubmissionStatus | null;
 }

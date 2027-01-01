@@ -15,4 +15,5 @@ public class AssessmentAssignment
     public decimal MaxMarksSnapshot { get; set; }
 
     public ICollection<Mark> Marks { get; set; } = [];
+    public ICollection<AssessmentSubmission> Submissions { get; set; } = [];
 }

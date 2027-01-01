@@ -9,7 +9,10 @@ import { PageHeader } from '../../shared/page-header';
   selector: 'app-my-assignments',
   imports: [RouterLink, PageHeader],
   template: `
-    <app-page-header title="My assignments" subtitle="Open an assignment to view or submit your mark." />
+    <app-page-header
+      title="My assignments"
+      subtitle="Open an assignment to answer questions, save a draft, or submit when ready."
+    />
     @if (loading()) {
       <p>Loading…</p>
     } @else if (items().length === 0) {
@@ -37,7 +40,17 @@ import { PageHeader } from '../../shared/page-header';
                 <td>{{ a.maxMarksSnapshot }}</td>
                 <td class="actions-cell">
                   <a class="btn" [routerLink]="['/assignments', a.assignmentId, 'assessment']">
-                    Questions
+                    @if (a.canAnswer) {
+                      @if (a.submissionStatus === 'Submitted') {
+                        Submitted
+                      } @else {
+                        Answer
+                      }
+                    } @else if (a.submissionStatus === 'Submitted') {
+                      Review answers
+                    } @else {
+                      Questions
+                    }
                   </a>
                   @if (a.canViewMarks) {
                     <a class="btn" [routerLink]="['/assignments', a.assignmentId, 'marks']">View marks</a>

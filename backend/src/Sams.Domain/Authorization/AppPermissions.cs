@@ -18,6 +18,8 @@ public static class AppPermissions
     public const string MarksView = "marks.view";
     public const string MarksEdit = "marks.edit";
 
+    public const string SubmissionsEdit = "submissions.edit";
+
     public const string UsersView = "users.view";
     public const string UsersEdit = "users.edit";
     public const string UsersDelete = "users.delete";
@@ -34,6 +36,7 @@ public static class AppPermissions
         AssignmentsEdit,
         MarksView,
         MarksEdit,
+        SubmissionsEdit,
         UsersView,
         UsersEdit,
         UsersDelete,
@@ -57,6 +60,7 @@ public static class AppPermissions
         [
             AssignmentsView,
             MarksView,
+            SubmissionsEdit,
         ],
         _ => [],
     };

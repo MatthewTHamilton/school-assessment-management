@@ -21,12 +21,21 @@ public class StudentAssignmentService(SamsDbContext db, ICurrentUser currentUser
             return [];
         }
 
-        return await db.AssessmentAssignments.AsNoTracking()
+        var assignments = await db.AssessmentAssignments.AsNoTracking()
             .Where(a => classIds.Contains(a.SchoolClassId))
             .Include(a => a.Assessment)
             .Include(a => a.SchoolClass)
             .OrderByDescending(a => a.DueDate)
             .ThenBy(a => a.Assessment.Name)
+            .ToListAsync(ct);
+
+        var assignmentIds = assignments.Select(a => a.Id).ToList();
+
+        var submissionByAssignment = await db.AssessmentSubmissions.AsNoTracking()
+            .Where(s => s.LearnerId == learnerId && assignmentIds.Contains(s.AssessmentAssignmentId))
+            .ToDictionaryAsync(s => s.AssessmentAssignmentId, s => s.Status, ct);
+
+        return assignments
             .Select(a => new StudentAssignmentListItemDto(
                 a.Id,
                 a.Assessment.Name,
@@ -34,7 +43,9 @@ public class StudentAssignmentService(SamsDbContext db, ICurrentUser currentUser
                 a.Status,
                 a.MaxMarksSnapshot,
                 a.DueDate,
-                a.Status == AssignmentStatus.Closed))
-            .ToListAsync(ct);
+                a.Status == AssignmentStatus.Closed,
+                a.Status == AssignmentStatus.Open,
+                submissionByAssignment.GetValueOrDefault(a.Id)))
+            .ToList();
     }
 }

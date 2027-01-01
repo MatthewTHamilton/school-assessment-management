@@ -22,6 +22,8 @@ public class SamsDbContext(DbContextOptions<SamsDbContext> options)
     public DbSet<AssessmentQuestionOption> AssessmentQuestionOptions => Set<AssessmentQuestionOption>();
     public DbSet<AssessmentAssignment> AssessmentAssignments => Set<AssessmentAssignment>();
     public DbSet<Mark> Marks => Set<Mark>();
+    public DbSet<AssessmentSubmission> AssessmentSubmissions => Set<AssessmentSubmission>();
+    public DbSet<AssessmentAnswer> AssessmentAnswers => Set<AssessmentAnswer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

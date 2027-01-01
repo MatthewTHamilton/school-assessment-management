@@ -11,4 +11,5 @@ public class Learner
 
     public ICollection<ClassEnrolment> Enrolments { get; set; } = [];
     public ICollection<Mark> Marks { get; set; } = [];
+    public ICollection<AssessmentSubmission> Submissions { get; set; } = [];
 }

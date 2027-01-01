@@ -207,6 +207,47 @@ namespace Sams.Infrastructure.Persistence.Migrations
                     b.ToTable("Assessments");
                 });
 
+            modelBuilder.Entity("Sams.Domain.Entities.AssessmentAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool?>("BooleanValue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("NumericValue")
+                        .HasPrecision(12, 4)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SelectedOptionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TextValue")
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QuestionId");
+
+                    b.HasIndex("SelectedOptionId");
+
+                    b.HasIndex("SubmissionId", "QuestionId")
+                        .IsUnique();
+
+                    b.ToTable("AssessmentAnswers");
+                });
+
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentAssignment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -332,6 +373,37 @@ namespace Sams.Infrastructure.Persistence.Migrations
                     b.HasIndex("AssessmentId", "SortOrder");
 
                     b.ToTable("AssessmentSections");
+                });
+
+            modelBuilder.Entity("Sams.Domain.Entities.AssessmentSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AssessmentAssignmentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("LearnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LearnerId");
+
+                    b.HasIndex("AssessmentAssignmentId", "LearnerId")
+                        .IsUnique();
+
+                    b.ToTable("AssessmentSubmissions");
                 });
 
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentType", b =>
@@ -684,6 +756,32 @@ namespace Sams.Infrastructure.Persistence.Migrations
                     b.Navigation("Subject");
                 });
 
+            modelBuilder.Entity("Sams.Domain.Entities.AssessmentAnswer", b =>
+                {
+                    b.HasOne("Sams.Domain.Entities.AssessmentQuestion", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Sams.Domain.Entities.AssessmentQuestionOption", "SelectedOption")
+                        .WithMany()
+                        .HasForeignKey("SelectedOptionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Sams.Domain.Entities.AssessmentSubmission", "Submission")
+                        .WithMany("Answers")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Question");
+
+                    b.Navigation("SelectedOption");
+
+                    b.Navigation("Submission");
+                });
+
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentAssignment", b =>
                 {
                     b.HasOne("Sams.Domain.Entities.Assessment", "Assessment")
@@ -734,6 +832,25 @@ namespace Sams.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Assessment");
+                });
+
+            modelBuilder.Entity("Sams.Domain.Entities.AssessmentSubmission", b =>
+                {
+                    b.HasOne("Sams.Domain.Entities.AssessmentAssignment", "AssessmentAssignment")
+                        .WithMany("Submissions")
+                        .HasForeignKey("AssessmentAssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Sams.Domain.Entities.Learner", "Learner")
+                        .WithMany("Submissions")
+                        .HasForeignKey("LearnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AssessmentAssignment");
+
+                    b.Navigation("Learner");
                 });
 
             modelBuilder.Entity("Sams.Domain.Entities.ClassEnrolment", b =>
@@ -816,6 +933,8 @@ namespace Sams.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentAssignment", b =>
                 {
                     b.Navigation("Marks");
+
+                    b.Navigation("Submissions");
                 });
 
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentQuestion", b =>
@@ -826,6 +945,11 @@ namespace Sams.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentSection", b =>
                 {
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("Sams.Domain.Entities.AssessmentSubmission", b =>
+                {
+                    b.Navigation("Answers");
                 });
 
             modelBuilder.Entity("Sams.Domain.Entities.AssessmentType", b =>
@@ -845,6 +969,8 @@ namespace Sams.Infrastructure.Persistence.Migrations
                     b.Navigation("Enrolments");
 
                     b.Navigation("Marks");
+
+                    b.Navigation("Submissions");
                 });
 
             modelBuilder.Entity("Sams.Domain.Entities.SchoolClass", b =>
