@@ -74,7 +74,7 @@ public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, 
     public async Task<AssessmentDetailDto> GetAsync(Guid id, CancellationToken ct = default)
     {
         var assessment = await LoadAssessmentWithStructureAsync(id, ct);
-        var structureLocked = await HasCapturedMarksAsync(id, ct);
+        var structureLocked = await IsStructureLockedAsync(id, ct);
         return MapDetail(assessment, structureLocked, includeAnswerKeys: true);
     }
 
@@ -89,7 +89,7 @@ public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, 
         await classAccess.RequireAsync(assignment.SchoolClassId, ct: ct);
 
         var assessment = await LoadAssessmentWithStructureAsync(assignment.AssessmentId, ct);
-        var structureLocked = await HasCapturedMarksAsync(assignment.AssessmentId, ct);
+        var structureLocked = await IsStructureLockedAsync(assignment.AssessmentId, ct);
         var includeAnswerKeys = currentUser.HasPermission(AppPermissions.AssessmentsView);
         return MapDetail(assessment, structureLocked, includeAnswerKeys);
     }
@@ -145,12 +145,12 @@ public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, 
         var entity = await db.Assessments.FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Assessment not found.");
 
-        var hasMarks = await HasCapturedMarksAsync(id, ct);
+        var structureLocked = await IsStructureLockedAsync(id, ct);
 
         var maxMarks = ResolveMaxMarks(request.MaxMarks, request.Sections);
         ValidateMaxMarks(maxMarks);
 
-        if (hasMarks)
+        if (structureLocked)
         {
             if (request.Sections is not null
                 || entity.GradeId != request.GradeId
@@ -159,7 +159,7 @@ public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, 
                 || entity.MaxMarks != maxMarks)
             {
                 throw new ApiException(
-                    "Only the name and description can be changed after marks have been captured.");
+                    "Only the name and description can be changed after marks have been recorded or students have submitted answers.");
             }
 
             entity.Name = request.Name.Trim();
@@ -421,6 +421,7 @@ public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, 
     private async Task ReplaceStructureAsync(Guid assessmentId, IReadOnlyList<AssessmentSectionDto> sections, CancellationToken ct)
     {
         ValidateStructure(sections);
+        await PrepareStructureReplacementAsync(assessmentId, ct);
         await db.AssessmentSections.Where(s => s.AssessmentId == assessmentId).ExecuteDeleteAsync(ct);
         DetachTrackedStructure();
 
@@ -444,8 +445,50 @@ public class AssessmentService(SamsDbContext db, SchoolClassAccess classAccess, 
     private static string? NormalizeModelAnswer(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private Task<bool> HasCapturedMarksAsync(Guid assessmentId, CancellationToken ct) =>
-        db.Marks.AnyAsync(m => m.AssessmentAssignment.AssessmentId == assessmentId, ct);
+    private async Task<bool> IsStructureLockedAsync(Guid assessmentId, CancellationToken ct)
+    {
+        if (await db.Marks.AnyAsync(m => m.AssessmentAssignment.AssessmentId == assessmentId, ct))
+        {
+            return true;
+        }
+
+        return await db.AssessmentSubmissions.AnyAsync(
+            s => s.AssessmentAssignment.AssessmentId == assessmentId && s.Status == SubmissionStatus.Submitted,
+            ct);
+    }
+
+    private async Task PrepareStructureReplacementAsync(Guid assessmentId, CancellationToken ct)
+    {
+        if (await db.Marks.AnyAsync(m => m.AssessmentAssignment.AssessmentId == assessmentId, ct))
+        {
+            throw new ApiException("Assessment structure cannot be changed after marks have been recorded.");
+        }
+
+        if (await db.AssessmentSubmissions.AnyAsync(
+                s => s.AssessmentAssignment.AssessmentId == assessmentId && s.Status == SubmissionStatus.Submitted,
+                ct))
+        {
+            throw new ApiException("Assessment structure cannot be changed after students have submitted answers.");
+        }
+
+        await db.AssessmentSubmissions
+            .Where(s => s.AssessmentAssignment.AssessmentId == assessmentId && s.Status == SubmissionStatus.Draft)
+            .ExecuteDeleteAsync(ct);
+
+        var questionIds = await db.AssessmentQuestions
+            .Where(q => db.AssessmentSections.Any(s => s.Id == q.SectionId && s.AssessmentId == assessmentId))
+            .Select(q => q.Id)
+            .ToListAsync(ct);
+
+        if (questionIds.Count == 0)
+        {
+            return;
+        }
+
+        await db.AssessmentAnswers
+            .Where(a => questionIds.Contains(a.QuestionId))
+            .ExecuteDeleteAsync(ct);
+    }
 
     private static void ValidateMaxMarks(decimal maxMarks)
     {

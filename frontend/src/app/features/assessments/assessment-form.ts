@@ -63,8 +63,9 @@ import { AssessmentStructureEditor } from './assessment-structure-editor';
       </fieldset>
 
       @if (structureLocked()) {
-        <p class="hint banner">
-          Marks have been captured for this assessment. You can edit the name, description, and view the structure only.
+        <p class="banner banner--notice">
+          Marks were recorded or students have <strong>submitted</strong> answers for this assessment. You can change the
+          name and description only. To change questions, duplicate this assessment from its detail page and edit the copy.
         </p>
       }
 
@@ -93,9 +94,16 @@ import { AssessmentStructureEditor } from './assessment-structure-editor';
     .banner {
       padding: 0.75rem 1rem;
       border-radius: 8px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--border-strong);
       background: var(--bg-elevated);
       margin-bottom: 1rem;
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .banner--notice {
+      border-color: color-mix(in srgb, var(--accent) 50%, var(--border-strong));
+      background: color-mix(in srgb, var(--accent) 14%, var(--bg-surface));
     }
   `,
 })
